@@ -1,14 +1,15 @@
 # Tamana
 
-Tamana is a task-management app with a Python, FastAPI, and SQLite backend and a static GitHub Pages demo. The local API uses direct, parameterized SQL; the Pages demo stores tasks in the visitor's browser.
+Tamana is a task-management app with a FastAPI and SQLite backend and a static GitHub Pages demo. The backend supports user accounts, bearer-token authentication, profiles, administrator user listing, and user-owned tasks. The Pages demo is static and saves its tasks in the visitor's browser.
 
 ## Features
 
-- Create, edit, complete, and delete tasks
-- Add optional notes, due dates, and priority levels
-- Organize tasks with built-in tags (School, Work, House, Personal, and Other) or enter your own
-- Filter by status or tag, search task names and notes, and sort the current list
-- Keep local app data in a SQLite database at `data/tamana.db`
+- Register and log in with a username and password
+- Read and update the authenticated user's profile
+- List user accounts with an administrator account
+- Create, edit, complete, filter, search, and delete owned tasks
+- Organize tasks with built-in tags (School, Work, House, Personal, and Other) or custom tags
+- Keep backend data in SQLite at `data/tamana.db`
 - Save Pages demo data in browser-local storage (not shared or synced across devices)
 
 ## Run locally
@@ -19,41 +20,77 @@ Python 3.10 or newer is required.
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
-python -m uvicorn app.main:app --reload
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-Open <http://127.0.0.1:8000>. The database is created automatically when the app starts. To use the `pytest` suite, install `requirements-dev.txt` and run `python -m pytest`.
+Edit `.env` before running in a shared or production environment:
+
+- Set `TAMANA_SECRET_KEY` to a unique, random signing key. Do not commit real secrets.
+- Set `TAMANA_TOKEN_TTL_MINUTES` to a positive token lifetime in minutes.
+- To provision an initial administrator, set both `TAMANA_ADMIN_USERNAME` and
+  `TAMANA_ADMIN_PASSWORD`. The password must be at least eight characters; there is no default
+  administrator password.
+
+Start the application and open <http://127.0.0.1:8000>:
+
+```powershell
+python -m uvicorn app.main:app --reload --env-file .env
+```
+
+The database and supported legacy schema migrations are initialized when the app starts. User and
+authentication operations use SQLAlchemy sessions; task and tag persistence still uses parameterized
+SQLite SQL. The app factory accepts a database path for isolated tests.
+
+## Tests
+
+Install the development dependencies and run the test suite from the repository root:
+
+```powershell
+python -m pip install -r requirements-dev.txt
+python -m pytest -q
+```
+
+The API integration tests use temporary SQLite databases. They cover authentication, profile and
+administrator access, password redaction, task ownership, input validation, and supported legacy
+database migrations.
+
+## API
+
+All task and tag endpoints require a bearer token. Only an administrator can list users.
+
+| Method | Path | Authorization | Purpose |
+|---|---|---|---|
+| `POST` | `/api/auth/register` | Public | Register a user |
+| `POST` | `/api/auth/login` | Public | Log in and receive a bearer token |
+| `GET` | `/api/users/me` | User | Read the authenticated user's profile |
+| `PATCH` | `/api/users/me` | User | Update the authenticated user's profile |
+| `GET` | `/api/admin/users` | Admin | List user profiles without password hashes |
+| `GET` | `/api/tasks` | User | List owned tasks with status/tag/search filters |
+| `POST` | `/api/tasks` | User | Create an owned task |
+| `PUT` | `/api/tasks/{task_id}` | User | Update an owned task |
+| `DELETE` | `/api/tasks/{task_id}` | User | Delete an owned task |
+| `GET` | `/api/tags` | User | List built-in and in-use tags for the current user |
+
+Interactive API documentation is available at <http://127.0.0.1:8000/docs>. The docs UI is
+read-only; use the browser test page at <http://127.0.0.1:8000/test-page> or an API client to send
+requests.
 
 ## GitHub Pages demo
 
-The Pages workflow publishes the static website from `frontend/` at the site root and the Hugo documentation from `docs/` under `/docs/`. The public URLs are `https://tomboyloychoy.github.io/csc-640-task-management-app/` and `https://tomboyloychoy.github.io/csc-640-task-management-app/docs/` once Pages is enabled and the deployment workflow completes. The GitHub Pages demo uses browser-local storage because GitHub Pages cannot run FastAPI or SQLite. Use the local instructions above for the Python + SQLite Stage 1 app.
-
-The Hugo site provides engineering guidance for defining quality criteria, gathering verification evidence, documenting design decisions, and evaluating the planned evolution from direct SQL to SQLAlchemy and Pydantic. It uses Tamana as a practical example and distinguishes implemented behavior from proposed work. Source pages are maintained under `docs/content/`.
+The Pages workflow publishes the static website from `frontend/` and Hugo documentation from
+`docs/`. The public URLs are
+<https://tomboyloychoy.github.io/csc-640-task-management-app/> and
+<https://tomboyloychoy.github.io/csc-640-task-management-app/docs/> once Pages is enabled and the
+deployment workflow completes. GitHub Pages cannot run FastAPI or SQLite; use the local instructions
+above for the backend.
 
 ## Project layout
 
-- `app/main.py` — FastAPI routes, validation, and direct SQLite queries
+- `app/main.py` — FastAPI routes and application lifecycle
+- `app/models.py` — SQLAlchemy user and task models
+- `app/schemas.py` — typed API request and response schemas
+- `app/security.py` — password hashing and JWT helpers
+- `app/migrations.py` — explicit SQLite schema migrations
 - `frontend/` — responsive browser interface
 - `docs/` — Hugo project and API documentation
-- `tests/` — API and persistence behavior tests
-
-GitHub Pages can publish static files but cannot run the FastAPI/SQLite backend; deploy the complete app to a Python-capable host to make it available online.
-
-## API Work Progress
-
-This plan includes the information about 10 APIs that this application would have. `UserBearer` and `AdminBearer` are the two proposed JWT bearer authorization profiles. Registration and login are public. Admin access would require an admin role.
-
-| # | Method | Path | Endpoint status | Authorization |
-|---|---|---|---|---|
-| 1 | `GET` | `/api/tasks` | IMPLEMENTED | `UserBearer` — TO-BE-IMPLEMENTED |
-| 2 | `POST` | `/api/tasks` | IMPLEMENTED | `UserBearer` — TO-BE-IMPLEMENTED |
-| 3 | `PUT` | `/api/tasks/{task_id}` | IMPLEMENTED | `UserBearer` — TO-BE-IMPLEMENTED |
-| 4 | `DELETE` | `/api/tasks/{task_id}` | IMPLEMENTED | `UserBearer` — TO-BE-IMPLEMENTED |
-| 5 | `GET` | `/api/tags` | IMPLEMENTED | `UserBearer` — TO-BE-IMPLEMENTED |
-| 6 | `POST` | `/api/auth/register` | TO-BE-IMPLEMENTED | Public |
-| 7 | `POST` | `/api/auth/login` | TO-BE-IMPLEMENTED | Public; returns a `UserBearer` JWT |
-| 8 | `GET` | `/api/users/me` | TO-BE-IMPLEMENTED | `UserBearer` |
-| 9 | `PATCH` | `/api/users/me` | TO-BE-IMPLEMENTED | `UserBearer` |
-| 10 | `GET` | `/api/admin/users` | TO-BE-IMPLEMENTED | `AdminBearer` |
-
-`IMPLEMENTED` describes the existing endpoint functionality only: the current task and tag routes are unauthenticated. Adding JWT authentication, user accounts, and per-user task ownership remains **TO-BE-IMPLEMENTED**. Token lifetime, signing-key configuration, and admin-account provisioning still need design decisions.
+- `tests/` — API integration and persistence tests
