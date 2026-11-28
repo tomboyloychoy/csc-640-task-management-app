@@ -5,17 +5,27 @@ description: "Document rationale, alternatives, consequences, and verification."
 
 Good design documentation explains why a choice fits a product need, what alternatives were considered, what the choice costs, and which evidence would prompt a change. A framework or language does not guarantee quality by itself.
 
-## Current baseline: FastAPI and direct SQL
+## Current implementation: FastAPI, SQLAlchemy, and Pydantic
 
-The backend uses Python, FastAPI, SQLite, and parameterized SQL. SQLite avoids a separate database service for local development; direct SQL keeps queries and constraints visible while the data model is small.
+The backend uses Python, FastAPI, SQLite, SQLAlchemy models and request-scoped sessions for users
+and tasks, and Pydantic schemas for API inputs and outputs. `app/migrations.py` explicitly upgrades
+supported SQLite schemas; schema changes are not delegated to `create_all()`. Password hashing,
+JWT creation/validation, and auth dependencies are centralized in the application security layer.
 
-**Benefits:** Low setup overhead, explicit query behavior, and the ability to isolate tests with a temporary database.
+**Benefits:** Persistence and transaction handling are shared through SQLAlchemy; typed API
+boundaries and user-scoped queries make key constraints visible in code. Tests verify temporary
+database isolation, owner filters, query ordering, literal search, session cleanup, and rollback.
 
-**Costs and risks:** Validation, SQL, row mapping, and route logic need consistent conventions. As relationships and features grow, repeated persistence code and schema changes may become harder to maintain.
+**Costs and risks:** ORM sessions and query construction introduce abstraction and lifecycle
+concerns. SQLite remains the supported backend, and migrations still require explicit testing and
+recovery planning.
 
-**Evidence:** The implementation uses bound parameters for SQL values and SQLite constraints for priority and completion. Current tests cover selected CRUD, filtering, and invalid input paths, but not migrations, restart persistence, or all boundary cases.
+**Stage 1 comparison:** Stage 1 used direct parameterized SQL. Its unchanged API test suite passed
+against the current implementation (9 passed); this establishes behavior for those cases, not a
+measured productivity or quality improvement.
 
-**Revisit when:** Persistence concerns spread across routes, the schema gains relationships, migrations are needed, or multiple database backends become a requirement.
+**Revisit when:** Workload, deployment, data growth, or reliability requirements justify evaluating a
+different database or migration framework.
 
 ## Decision record format
 

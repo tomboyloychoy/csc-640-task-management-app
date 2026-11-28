@@ -1,12 +1,10 @@
 ﻿from __future__ import annotations
 
 import os
-import sqlite3
 from collections.abc import Iterator
-from contextlib import asynccontextmanager, closing
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
 
 from fastapi import Body, Depends, FastAPI, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
@@ -14,13 +12,13 @@ from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import select, text
+from sqlalchemy import or_, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.database import close_database, create_database, get_session
 from app.migrations import migrate_database
-from app.models import User
+from app.models import Task, User
 from app.schemas import (
     LoginRequest,
     ProfileUpdateRequest,
@@ -104,6 +102,7 @@ def create_app(database_path: Path | str | None = None) -> FastAPI:
         docs_url=None,
         redoc_url=None,
     )
+    application.state.database = database
 
     @application.exception_handler(RequestValidationError)
     async def validation_error_response(
@@ -148,11 +147,6 @@ def create_app(database_path: Path | str | None = None) -> FastAPI:
     def browser_test_page() -> HTMLResponse:
         page = REPOSITORY_ROOT / "tests" / "test_page.html"
         return HTMLResponse(page.read_text(encoding="utf-8"))
-
-    def task_dict(row: sqlite3.Row) -> dict[str, Any]:
-        task = dict(row)
-        task["completed"] = bool(task["completed"])
-        return task
 
     def get_current_user(
         credentials: HTTPAuthorizationCredentials | None = Depends(security),
@@ -269,51 +263,54 @@ def create_app(database_path: Path | str | None = None) -> FastAPI:
     @application.get("/api/tasks", response_model=list[TaskResponse])
     def list_tasks(
         current_user: User = Depends(get_current_user),
+        session: Session = Depends(database_dependency),
         status_filter: str = "all",
         tag: str | None = None,
         q: str = "",
-    ) -> list[dict[str, Any]]:
+    ) -> list[TaskResponse]:
         if status_filter not in {"all", "active", "completed"}:
             raise HTTPException(status_code=422, detail="Status filter must be all, active, or completed.")
 
-        clauses: list[str] = ["user_id = ?"]
-        parameters: list[Any] = [current_user.id]
+        query = select(Task).where(Task.user_id == current_user.id)
         if status_filter == "active":
-            clauses.append("completed = 0")
+            query = query.where(Task.completed.is_(False))
         elif status_filter == "completed":
-            clauses.append("completed = 1")
+            query = query.where(Task.completed.is_(True))
         if tag:
-            clauses.append("tag = ? COLLATE NOCASE")
-            parameters.append(tag)
+            query = query.where(Task.tag.collate("NOCASE") == tag)
         if q.strip():
-            clauses.append("(title LIKE ? ESCAPE '\\' OR description LIKE ? ESCAPE '\\')")
             escaped_query = q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-            parameters.extend((f"%{escaped_query}%", f"%{escaped_query}%"))
-
-        where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
-        with closing(connect()) as connection:
-            rows = connection.execute(
-                f"""
-                SELECT id, user_id, title, description, tag, due_date, priority, completed, created_at
-                FROM tasks
-                {where}
-                ORDER BY completed ASC, due_date IS NULL ASC, due_date ASC, created_at DESC
-                """,
-                parameters,
-            ).fetchall()
-        return [task_dict(row) for row in rows]
+            pattern = f"%{escaped_query}%"
+            query = query.where(
+                or_(
+                    Task.title.like(pattern, escape="\\"),
+                    Task.description.like(pattern, escape="\\"),
+                )
+            )
+        tasks = session.scalars(
+            query.order_by(
+                Task.completed.asc(),
+                Task.due_date.is_(None).asc(),
+                Task.due_date.asc(),
+                Task.created_at.desc(),
+            )
+        ).all()
+        return [TaskResponse.model_validate(task) for task in tasks]
 
     @application.get("/api/tags")
-    def list_tags(current_user: User = Depends(get_current_user)) -> list[str]:
-        with closing(connect()) as connection:
-            rows = connection.execute(
-                "SELECT DISTINCT tag FROM tasks WHERE user_id = ? ORDER BY tag COLLATE NOCASE",
-                (current_user.id,),
-            ).fetchall()
+    def list_tags(
+        current_user: User = Depends(get_current_user),
+        session: Session = Depends(database_dependency),
+    ) -> list[str]:
+        rows = session.scalars(
+            select(Task.tag)
+            .where(Task.user_id == current_user.id)
+            .distinct()
+            .order_by(Task.tag.collate("NOCASE"))
+        ).all()
         tags = list(DEFAULT_TAGS)
         known = {value.casefold() for value in tags}
-        for row in rows:
-            value = row["tag"]
+        for value in rows:
             if value.casefold() not in known:
                 tags.append(value)
                 known.add(value.casefold())
@@ -341,29 +338,22 @@ def create_app(database_path: Path | str | None = None) -> FastAPI:
             },
         ),
         current_user: User = Depends(get_current_user),
+        session: Session = Depends(database_dependency),
     ) -> TaskResponse:
-        title, description, tag, due_date, priority = (
-            data.title,
-            data.description,
-            data.tag,
-            data.due_date,
-            data.priority,
+        task = Task(
+            user_id=current_user.id,
+            title=data.title,
+            description=data.description,
+            tag=data.tag,
+            due_date=data.due_date,
+            priority=data.priority,
+            completed=False,
+            created_at=datetime.now(timezone.utc).isoformat(),
         )
-        created_at = datetime.now(timezone.utc).isoformat()
-        with closing(connect()) as connection:
-            cursor = connection.execute(
-                """
-                INSERT INTO tasks (user_id, title, description, tag, due_date, priority, completed, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, 0, ?)
-                """,
-                (current_user.id, title, description, tag, due_date, priority, created_at),
-            )
-            connection.commit()
-            row = connection.execute(
-                "SELECT id, user_id, title, description, tag, due_date, priority, completed, created_at FROM tasks WHERE id = ?",
-                (cursor.lastrowid,),
-            ).fetchone()
-        return TaskResponse.model_validate(task_dict(row))
+        session.add(task)
+        session.commit()
+        session.refresh(task)
+        return TaskResponse.model_validate(task)
 
     @application.put("/api/tasks/{task_id}", response_model=TaskResponse)
     async def update_task(
@@ -385,50 +375,36 @@ def create_app(database_path: Path | str | None = None) -> FastAPI:
             },
         ),
         current_user: User = Depends(get_current_user),
+        session: Session = Depends(database_dependency),
     ) -> TaskResponse:
-        title, description, tag, due_date, priority = (
-            data.title,
-            data.description,
-            data.tag,
-            data.due_date,
-            data.priority,
+        task = session.scalar(
+            select(Task).where(Task.id == task_id, Task.user_id == current_user.id)
         )
-        completed = data.completed
-
-        with closing(connect()) as connection:
-            cursor = connection.execute(
-                """
-                UPDATE tasks
-                SET title = ?, description = ?, tag = ?, due_date = ?, priority = ?, completed = ?
-                WHERE id = ? AND user_id = ?
-                """,
-                (title, description, tag, due_date, priority, int(completed), task_id, current_user.id),
-            )
-            connection.commit()
-            if cursor.rowcount == 0:
-                existing = connection.execute(
-                    "SELECT id FROM tasks WHERE id = ?",
-                    (task_id,),
-                ).fetchone()
-                if existing is None:
-                    raise HTTPException(status_code=404, detail="Task not found.")
-                raise HTTPException(status_code=404, detail="Task not found.")
-            row = connection.execute(
-                "SELECT id, user_id, title, description, tag, due_date, priority, completed, created_at FROM tasks WHERE id = ?",
-                (task_id,),
-            ).fetchone()
-        return TaskResponse.model_validate(task_dict(row))
+        if task is None:
+            raise HTTPException(status_code=404, detail="Task not found.")
+        task.title = data.title
+        task.description = data.description
+        task.tag = data.tag
+        task.due_date = data.due_date
+        task.priority = data.priority
+        task.completed = data.completed
+        session.commit()
+        session.refresh(task)
+        return TaskResponse.model_validate(task)
 
     @application.delete("/api/tasks/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
-    def delete_task(task_id: int, current_user: User = Depends(get_current_user)) -> None:
-        with closing(connect()) as connection:
-            cursor = connection.execute(
-                "DELETE FROM tasks WHERE id = ? AND user_id = ?",
-                (task_id, current_user.id),
-            )
-            connection.commit()
-        if cursor.rowcount == 0:
+    def delete_task(
+        task_id: int,
+        current_user: User = Depends(get_current_user),
+        session: Session = Depends(database_dependency),
+    ) -> None:
+        task = session.scalar(
+            select(Task).where(Task.id == task_id, Task.user_id == current_user.id)
+        )
+        if task is None:
             raise HTTPException(status_code=404, detail="Task not found.")
+        session.delete(task)
+        session.commit()
 
     application.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
     return application

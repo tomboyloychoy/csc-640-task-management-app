@@ -37,9 +37,9 @@ Start the application and open <http://127.0.0.1:8000>:
 python -m uvicorn app.main:app --reload --env-file .env
 ```
 
-The database and supported legacy schema migrations are initialized when the app starts. User and
-authentication operations use SQLAlchemy sessions; task and tag persistence still uses parameterized
-SQLite SQL. The app factory accepts a database path for isolated tests.
+The database and supported legacy schema migrations are initialized when the app starts. User,
+authentication, task, and tag operations use SQLAlchemy sessions and typed API schemas. The app
+factory accepts a database path for isolated tests.
 
 ## Tests
 
@@ -51,8 +51,9 @@ python -m pytest -q
 ```
 
 The API integration tests use temporary SQLite databases. They cover authentication, profile and
-administrator access, password redaction, task ownership, input validation, and supported legacy
-database migrations.
+administrator access, password redaction, task ownership and filtering, SQL query shape, session
+cleanup, rollback, and supported legacy database migrations. The unchanged Stage 1 API test file
+was also run against this implementation: 9 passed.
 
 ## API
 
