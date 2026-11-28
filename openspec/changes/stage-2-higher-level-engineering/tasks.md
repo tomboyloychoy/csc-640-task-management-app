@@ -43,19 +43,23 @@ and the Stage 1 API browser/test coverage. These were restored from the `stage-1
 
 ## 5. Add typed API schemas and security helpers
 
-- [ ] Define Pydantic input/output schemas for registration, login, profiles, users, and tasks.
-- [ ] Centralize Stage 1-compatible validation and explicitly record any approved behavior changes.
-- [ ] Encapsulate password hashing, token creation/validation, authenticated-user resolution, and
+- [x] Define Pydantic input/output schemas for registration, login, profiles, users, and tasks.
+- [x] Centralize Stage 1-compatible validation and explicitly record any approved behavior changes.
+- [x] Encapsulate password hashing, token creation/validation, authenticated-user resolution, and
   administrator authorization behind typed helpers/dependencies.
-- [ ] Test schema boundaries, error responses, token expiry, and secret/password redaction.
+- [x] Test schema boundaries, error responses, token expiry, and secret/password redaction.
 
 ## 6. Migrate authentication and user routes
 
-- [ ] Replace direct SQL in registration, login, profile read/update, and administrator user listing
+- [x] Replace direct SQL in registration, login, profile read/update, and administrator user listing
   with SQLAlchemy operations.
-- [ ] Preserve password hashing, username uniqueness, token behavior, profile fields, and role
+- [x] Preserve password hashing, username uniqueness, token behavior, profile fields, and role
   checks.
-- [ ] Verify non-admin users cannot list accounts and no endpoint exposes password hashes.
+- [x] Verify non-admin users cannot list accounts and no endpoint exposes password hashes.
+
+Behavior change approved by the authentication configuration requirement: administrator
+provisioning now requires both environment-provided username and password; the previous
+`admin123` fallback is removed.
 
 ## 7. Migrate task and tag routes
 

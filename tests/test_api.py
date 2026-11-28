@@ -267,6 +267,91 @@ def test_invalid_inputs_are_rejected(tmp_path):
         assert invalid_patch.status_code == 422
 
 
+def test_typed_schemas_enforce_boundaries_without_echoing_credentials(tmp_path):
+    db_path = tmp_path / "schema-boundaries.db"
+    with TestClient(create_app(db_path)) as client:
+        invalid_registration = client.post(
+            "/api/auth/register",
+            json={
+                "username": "validuser",
+                "password": "do-not-echo-this",
+                "display_name": "x" * 81,
+            },
+        )
+        assert invalid_registration.status_code == 422
+        assert invalid_registration.json()["detail"]
+        assert "do-not-echo-this" not in invalid_registration.text
+
+        invalid_username_type = client.post(
+            "/api/auth/register",
+            json={"username": 12345, "password": "secret123"},
+        )
+        assert invalid_username_type.status_code == 422
+
+        register = client.post(
+            "/api/auth/register",
+            json={
+                "username": "boundaryuser",
+                "password": "secret123",
+                "display_name": "n" * 80,
+            },
+        )
+        assert register.status_code == 201
+        assert len(register.json()["display_name"]) == 80
+
+        token = _token(client, "boundaryuser", "secret123")
+        headers = {"Authorization": f"Bearer {token}"}
+        assert client.post(
+            "/api/tasks",
+            headers=headers,
+            json={"title": "x" * 161},
+        ).status_code == 422
+        assert client.post(
+            "/api/tasks",
+            headers=headers,
+            json={"title": 123},
+        ).status_code == 422
+        max_title = client.post(
+            "/api/tasks",
+            headers=headers,
+            json={"title": "x" * 160},
+        )
+        assert max_title.status_code == 201
+        assert len(max_title.json()["title"]) == 160
+
+        with sqlite3.connect(db_path) as connection:
+            assert connection.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 1
+
+
+def test_user_and_admin_outputs_never_expose_password_hashes(tmp_path):
+    db_path = tmp_path / "redaction.db"
+    with TestClient(create_app(db_path)) as client:
+        registration = client.post(
+            "/api/auth/register",
+            json={"username": "alice", "password": "secret123", "display_name": "Alice"},
+        )
+        assert registration.status_code == 201
+        with sqlite3.connect(db_path) as connection:
+            password_hash = connection.execute(
+                "SELECT password_hash FROM users WHERE username = 'alice'"
+            ).fetchone()[0]
+            connection.execute(
+                "UPDATE users SET is_admin = 1 WHERE username = 'alice'"
+            )
+            connection.commit()
+
+        headers = {"Authorization": f"Bearer {_token(client, 'alice', 'secret123')}"}
+        profile = client.get("/api/users/me", headers=headers)
+        admin_users = client.get("/api/admin/users", headers=headers)
+
+    assert profile.status_code == 200
+    assert admin_users.status_code == 200
+    assert password_hash not in profile.text
+    assert password_hash not in admin_users.text
+    assert "password_hash" not in profile.json()
+    assert all("password_hash" not in user for user in admin_users.json())
+
+
 def test_expired_tokens_and_user_isolation(tmp_path):
     app = create_app(tmp_path / "test.db")
     with TestClient(app) as client:
