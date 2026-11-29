@@ -5,6 +5,9 @@ description: "List, create, update, and delete tasks."
 
 Base URL for local development: `http://127.0.0.1:8000`.
 
+All task endpoints require `Authorization: Bearer <access-token>`. A user can only list, create,
+update, or delete their own tasks.
+
 ## Task object
 
 Task responses contain these fields:
@@ -33,7 +36,8 @@ Optional query parameters:
 | `q` | empty | Search title and description. |
 
 ```sh
-curl "http://127.0.0.1:8000/api/tasks?status_filter=active&tag=School&q=exam"
+curl "http://127.0.0.1:8000/api/tasks?status_filter=active&tag=School&q=exam" \
+  -H "Authorization: Bearer <access-token>"
 ```
 
 Returns an array of task objects. The default order is incomplete tasks first, then tasks with earlier due dates, with tasks that have no due date last.
@@ -46,6 +50,7 @@ Required JSON field: `title`. All other fields are optional.
 
 ```sh
 curl -X POST "http://127.0.0.1:8000/api/tasks" \
+  -H "Authorization: Bearer <access-token>" \
   -H "Content-Type: application/json" \
   -d '{
     "title": "Prepare project presentation",
@@ -66,6 +71,7 @@ Send the task fields to update. `title` is required. Omitted `description`, `tag
 
 ```sh
 curl -X PUT "http://127.0.0.1:8000/api/tasks/1" \
+  -H "Authorization: Bearer <access-token>" \
   -H "Content-Type: application/json" \
   -d '{
     "title": "Prepare project presentation",
@@ -84,7 +90,8 @@ Returns the updated task with status `200 OK`.
 `DELETE /api/tasks/{task_id}`
 
 ```sh
-curl -i -X DELETE "http://127.0.0.1:8000/api/tasks/1"
+curl -i -X DELETE "http://127.0.0.1:8000/api/tasks/1" \
+  -H "Authorization: Bearer <access-token>"
 ```
 
 Returns `204 No Content` on success.
@@ -93,8 +100,7 @@ Returns `204 No Content` on success.
 
 | Status | Meaning |
 |---|---|
-| `400 Bad Request` | The request body is not valid JSON. |
-| `404 Not Found` | The task ID does not exist (update or delete). |
+| `404 Not Found` | The task does not exist or is not owned by the authenticated user. |
 | `422 Unprocessable Entity` | Invalid field value, invalid filter, or request body is not a JSON object. |
 
 Error responses have the form `{"detail": "..."}`.

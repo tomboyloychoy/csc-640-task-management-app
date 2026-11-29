@@ -7,11 +7,21 @@ Verification determines whether the implementation meets defined expectations. E
 
 ## Observed test result
 
-On 2026-11-06, running `python -m pytest -q` reported **2 passed** and **1 deprecation warning** in the available development environment. The warning concerns Starlette's `TestClient` integration with `httpx`; the run completed successfully, but the dependency warning should be reviewed.
+On 2026-12-04, running the Stage 2 `python -m pytest -q` suite reported **13 passed** and **1
+deprecation warning**. Running the unchanged `stage-1:tests/test_api.py` suite against Stage 2
+reported **9 passed** and the same warning. The warning concerns Starlette's `TestClient`
+integration with `httpx`.
 
-The tests in `tests/test_api.py` use a temporary SQLite database and cover representative task lifecycle operations, custom tags, tag and text search, active/completed filters, selected invalid inputs, literal search wildcard characters, and not-found deletion.
+The Stage 2 tests use temporary SQLite paths and cover task lifecycle operations, user ownership,
+tag scoping, filters, ordering, escaped search, validation, legacy schema and user migrations,
+password redaction, request-session cleanup, and transaction rollback. SQLAlchemy engine events
+confirm task ownership predicates, user lookup, escaped LIKE bindings, and query ordering. Every
+test application uses a test-provided database path; the tests do not use `data/tamana.db`.
 
-This is evidence for the tested cases only. It does not establish complete API correctness, accessibility, performance, restart persistence, or production readiness. Re-run checks against the version being evaluated; results may differ across code and environments.
+The Stage 1 API test assertions were not weakened; no behavior differences were observed in that
+suite. These results establish evidence only for the tested cases, not complete API correctness,
+accessibility, performance, deployment readiness, or all migration failure scenarios. Re-run checks
+against the version being evaluated; results may differ across code and environments.
 
 ## Verification record
 
@@ -26,9 +36,8 @@ For important checks, record:
 
 ## Priority verification gaps
 
-- Add boundary tests for maximum field lengths, unsupported priorities, non-object JSON, wrong field types, and non-boolean completion values.
-- Test combined status, tag, and text filters, no-match results, and removal of a custom tag after its last task is deleted.
 - Verify persistence across separate app lifespans using a temporary file-backed SQLite database.
+- Test migration failure recovery and preservation for any newly supported legacy schema.
 - Review accessible keyboard flows and screen-reader feedback in the browser app.
 - Define representative workload and latency targets before measuring performance.
 

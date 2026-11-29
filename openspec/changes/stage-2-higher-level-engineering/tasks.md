@@ -63,20 +63,26 @@ provisioning now requires both environment-provided username and password; the p
 
 ## 7. Migrate task and tag routes
 
-- [ ] Replace direct SQL in task create/list/update/delete and tag listing with SQLAlchemy queries.
-- [ ] Enforce authenticated-user ownership for every task operation.
-- [ ] Preserve filtering, escaped search, ordering, response fields/types, and error behavior unless
+- [x] Replace direct SQL in task create/list/update/delete and tag listing with SQLAlchemy queries.
+- [x] Enforce authenticated-user ownership for every task operation.
+- [x] Preserve filtering, escaped search, ordering, response fields/types, and error behavior unless
   an approved Stage 2 requirement explicitly changes them.
-- [ ] Verify one user's operations cannot read, update, or delete another user's tasks.
+- [x] Verify one user's operations cannot read, update, or delete another user's tasks.
 
 ## 8. Complete migration and security verification
 
-- [ ] Add regression tests for schema upgrades, legacy user conversion, task ownership, session
+- [x] Add regression tests for schema upgrades, legacy user conversion, task ownership, session
   cleanup, transaction rollback, and data preservation.
-- [ ] Inspect generated SQL for important task and user query paths.
-- [ ] Run the Stage 1 behavior suite against Stage 2, documenting intentional differences rather
+- [x] Inspect generated SQL for important task and user query paths.
+- [x] Run the Stage 1 behavior suite against Stage 2, documenting intentional differences rather
   than weakening assertions.
-- [ ] Confirm automated tests use isolated databases and never modify `data/tamana.db`.
+- [x] Confirm automated tests use isolated databases and never modify `data/tamana.db`.
+
+Verification record: the unchanged Stage 1 API suite passed against Stage 2 (9 passed); no
+behavior differences were observed in that suite. The expanded Stage 2 suite passed (13 passed).
+All tests create or use temporary SQLite database paths; SQLAlchemy query tests observed owner
+filters, escaped LIKE parameters, case-insensitive tag filtering, and ordering. Request session
+checkout/checkin counts balanced, and a flushed write was absent after a simulated request failure.
 
 ## 9. Add continuous integration
 
