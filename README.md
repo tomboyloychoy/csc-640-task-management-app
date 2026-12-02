@@ -14,29 +14,68 @@ Tamana is a task-management app with a FastAPI and SQLite backend and a static G
 
 ## Run locally
 
-Python 3.10 or newer is required.
+Python 3.10 or newer is required. Python 3.12.7 was used for the verified setup; other versions
+have not been verified. Clone the `stage-2` branch and run the commands from the repository root.
+
+### Windows (PowerShell)
 
 ```powershell
+git clone --branch stage-2 --single-branch https://github.com/tomboyloychoy/csc-640-task-management-app.git
+Set-Location csc-640-task-management-app
+python --version
 python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-Edit `.env` before running in a shared or production environment:
+### macOS/Linux (Bash)
+
+```bash
+git clone --branch stage-2 --single-branch https://github.com/tomboyloychoy/csc-640-task-management-app.git
+cd csc-640-task-management-app
+python3.12 --version
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements-dev.txt
+cp -n .env.example .env
+```
+
+`requirements-dev.txt` installs the runtime packages and test tools. `.env` is ignored by Git; the
+copy commands leave an existing `.env` untouched. Replace the placeholder `TAMANA_SECRET_KEY` in
+`.env` with a locally generated key. Generate one with Python:
+
+```powershell
+.\.venv\Scripts\python.exe -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+On macOS/Linux, run the same command using `python -c` from the activated virtual environment.
+Changing the signing key invalidates existing tokens, so users must log in again.
 
 - Set `TAMANA_SECRET_KEY` to a unique, random signing key. Do not commit real secrets.
 - Set `TAMANA_TOKEN_TTL_MINUTES` to a positive token lifetime in minutes.
 - To provision an initial administrator, set both `TAMANA_ADMIN_USERNAME` and
   `TAMANA_ADMIN_PASSWORD`. The password must be at least eight characters; there is no default
-  administrator password.
+  administrator password. Provisioning only creates the account if that username does not already
+  exist.
+
+Run the complete test suite:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
+```
+
+The same command works on macOS/Linux with the virtual environment activated.
 
 Start the application and open <http://127.0.0.1:8000>:
 
 ```powershell
-python -m uvicorn app.main:app --reload --env-file .env
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --env-file .env
 ```
 
+On macOS/Linux with the virtual environment activated, use
+`python -m uvicorn app.main:app --reload --env-file .env`.
 The database and supported legacy schema migrations are initialized when the app starts. User,
 authentication, task, and tag operations use SQLAlchemy sessions and typed API schemas. The app
 factory accepts a database path for isolated tests.
@@ -75,6 +114,17 @@ All task and tag endpoints require a bearer token. Only an administrator can lis
 Interactive API documentation is available at <http://127.0.0.1:8000/docs>. The docs UI is
 read-only; use the browser test page at <http://127.0.0.1:8000/test-page> or an API client to send
 requests.
+
+### Test with Postman
+
+With the local app running, use `http://127.0.0.1:8000` as the base URL:
+
+1. Send `POST /api/auth/register` with a JSON body such as
+   `{"username":"postman_user","password":"Secret123!","display_name":"Postman User"}`.
+2. Send `POST /api/auth/login` with the same username and password, then copy `access_token` from
+   the response.
+3. For protected requests, select **Bearer Token** in Postman's Authorization tab and paste the
+   token. For example, call `GET /api/users/me` or `GET /api/tasks`.
 
 ## GitHub Pages demo
 
