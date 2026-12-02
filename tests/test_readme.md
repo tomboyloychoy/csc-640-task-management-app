@@ -47,7 +47,7 @@ python -m pytest -q
 For the browser page:
 
 ```powershell
-python -m uvicorn code.app.main:app --reload --env-file .env
+python -m uvicorn app.main:app --reload --env-file .env
 ```
 
 Then open `http://127.0.0.1:8000/test-page`.

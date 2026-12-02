@@ -5,7 +5,7 @@ import jwt
 import pytest
 from fastapi.testclient import TestClient
 
-from code.app.main import SECRET_KEY, create_app
+from app.main import SECRET_KEY, create_app
 
 
 def _register(client, username):

@@ -8,7 +8,7 @@ The project goal is to demonstrate the difference between a **minimum, low-level
 
 This repository contains **Stage 1**, the low-level baseline. It uses FastAPI, SQLite, and direct, parameterized SQL to implement the minimum working product. Stage 1 proves the core behavior and establishes acceptance criteria that later work must preserve.
 
-**Stage 2 is proposed, not implemented.** It is expected to raise the level of engineering by adding abstractions and practices such as SQLAlchemy for persistence, Pydantic for request/response schemas and validation, and a more explicit specification workflow. Stage 2 will be compared with this Stage 1 baseline rather than weakening or replacing it silently.
+**Stage 2 (Planned)** It is expected to raise the level of engineering by adding abstractions and practices such as SQLAlchemy for persistence, Pydantic for request/response schemas and validation, and a more explicit specification workflow. Stage 2 will be compared with this Stage 1 baseline rather than weakening or replacing it silently.
 
 ## Branch workflow
 
@@ -24,17 +24,63 @@ The project uses three main development branches: `main`, `stage-1`, and `stage-
 
 ## Run locally
 
-Python 3.10 or newer is required.
+Use Python 3.12 for local setup. The documented setup and full test suite were verified with
+Python 3.12.7; other Python versions have not been verified.
+
+Clone the repository and run the commands from its root directory. Install `requirements.txt` for
+the application and full test suite.
+
+`requirements.txt` pins the runtime dependencies (FastAPI, Uvicorn, bcrypt, and PyJWT) and test
+dependencies (httpx and pytest) together.
+
+### Windows (PowerShell)
+
+For one-step startup after cloning, double-click `start.cmd` or run `.\start.cmd` from PowerShell.
+It checks for Python 3.12, creates `.venv` if needed, installs runtime dependencies, creates `.env`
+from `.env.example` if needed, and starts the app. The first run needs internet access to install
+packages.
 
 ```powershell
+git clone --branch stage-1 --single-branch https://github.com/tomboyloychoy/csc-640-task-management-app.git
+Set-Location csc-640-task-management-app
+$pythonVersion = python --version
+$pythonVersion
+if ($pythonVersion -notmatch '^Python 3\.12\.') { throw "Use Python 3.12." }
 python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
-python -m uvicorn code.app.main:app --reload --env-file .env
+.\.venv\Scripts\python.exe -m pytest -q
+.\start.cmd
 ```
 
-Open <http://127.0.0.1:8000>. The database is created automatically when the app starts. `.env` contains local settings and is ignored by Git; use `.env.example` as the shareable template. The local `.env` provisions a development admin account; change its credentials before use outside your local machine. To use the `pytest` suite, install `requirements-dev.txt` and run `python -m pytest`.
+### macOS/Linux (Bash)
+
+```bash
+git clone --branch stage-1 --single-branch https://github.com/tomboyloychoy/csc-640-task-management-app.git
+cd csc-640-task-management-app
+python3.12 --version
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+cp -n .env.example .env
+python -m pytest -q
+python -m uvicorn app.main:app --reload --env-file .env
+```
+
+Both commands run the complete test suite before starting the server. The expected result on the
+verified revision is `20 passed, 0 failed`; pytest may report a deprecation warning from the
+FastAPI/Starlette test client.
+
+Open <http://127.0.0.1:8000>. On first startup, the application creates `data/tamana.db` and
+applies its supported SQLite setup/migrations; no separate database server or manual SQL setup is
+needed. Tests use temporary databases and do not modify this local app database.
+
+`.env` contains local settings and is ignored by Git; use `.env.example` as the template. Replace
+`TAMANA_SECRET_KEY` with a locally generated secret before using the app beyond local development.
+To provision a local administrator, set `TAMANA_ADMIN_USERNAME` and `TAMANA_ADMIN_PASSWORD` in
+`.env`. Never commit `.env` or use development credentials in a deployment.
 
 ## SQLite database, CRUD, and schema
 
@@ -84,7 +130,7 @@ Task CRUD is implemented through the authenticated API:
 - **Update:** `PUT /api/tasks/{task_id}`
 - **Delete:** `DELETE /api/tasks/{task_id}`
 
-Queries use parameterized SQL, and task operations are scoped to the authenticated user. Tests use temporary SQLite databases and do not modify the production database. The schema is initialized by `create_app()` in [code/app/main.py](code/app/main.py).
+Queries use parameterized SQL, and task operations are scoped to the authenticated user. Tests use temporary SQLite databases and do not modify the production database. The schema is initialized by `create_app()` in [app/main.py](app/main.py).
 
 ## API documentation
 
@@ -114,7 +160,7 @@ The Marp API tutorial is in [docs/api-documentation.md](docs/api-documentation.m
 
 ## Project layout
 
-- `code/app/main.py` — FastAPI routes, validation, and direct SQLite queries
+- `app/main.py` — FastAPI routes, validation, and direct SQLite queries
 - `code/frontend/` — responsive browser interface
 - `docs/README.md` — documentation index
 - `docs/api-documentation.md` — Marp API tutorial for all ten endpoints
@@ -144,6 +190,9 @@ Run the Stage 1 suite with:
 ```powershell
 python -m pytest -q
 ```
+
+The same command works in the activated Bash virtual environment. From a fresh checkout, install
+`requirements.txt` first as shown above. The verified revision reports `20 passed, 0 failed`.
 
 Start the app, then open `http://127.0.0.1:8000/test-page` to run the browser endpoint test page.
 

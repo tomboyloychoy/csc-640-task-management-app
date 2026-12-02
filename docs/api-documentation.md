@@ -520,7 +520,7 @@ Malformed or expired token: **`401`**. Password data is never included.
 Run the app from the repository root:
 
 ```powershell
-python -m uvicorn code.app.main:app --reload --env-file .env
+python -m uvicorn app.main:app --reload --env-file .env
 ```
 
 Export the PDF from the repository root with Marp CLI:

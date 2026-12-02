@@ -17,11 +17,11 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
 from jwt import ExpiredSignatureError, InvalidTokenError
 
-REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
+REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 FRONTEND_DIR = REPOSITORY_ROOT / "code" / "frontend"
 DEFAULT_TAGS = ("School", "Work", "House", "Personal", "Other")
 PRIORITIES = {"low", "normal", "high"}
-SECRET_KEY = os.getenv("TAMANA_SECRET_KEY", "tamana-dev-secret-key")
+SECRET_KEY = os.getenv("TAMANA_SECRET_KEY", "tamana-development-only-secret-key")
 ALGORITHM = "HS256"
 TOKEN_TTL_MINUTES = int(os.getenv("TAMANA_TOKEN_TTL_MINUTES", "1440"))
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_]{3,30}$")

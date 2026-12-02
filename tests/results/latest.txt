@@ -1,11 +1,12 @@
 Tamana test result
 ==================
 
-Date: 2026-11-21
+Date: 2026-12-01
 Command: python -m pytest -q
-Revision: working tree
+Revision: stage-1 working tree; verified in a fresh clone and virtual environment
+Python: 3.12.7
 
 Result: 20 passed, 0 failed, 1 warning
 
 Warning:
-- StarletteDeprecationWarning: Using httpx with starlette.testclient is deprecated; install httpx2.
+- StarletteDeprecationWarning: FastAPI's Starlette test client reports httpx deprecation and recommends httpx2.

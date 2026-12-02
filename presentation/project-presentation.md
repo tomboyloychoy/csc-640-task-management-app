@@ -92,7 +92,7 @@ Parameterized SQLite queries
 data/tamana.db
 ```
 
-The backend is in `code/app/main.py`; the static frontend is in `code/frontend/`.
+The backend is in `app/main.py`; the static frontend is in `code/frontend/`.
 ---
 
 # The SQLite model

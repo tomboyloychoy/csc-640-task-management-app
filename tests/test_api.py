@@ -5,7 +5,7 @@ import bcrypt
 import jwt
 from fastapi.testclient import TestClient
 
-from code.app.main import create_app
+from app.main import SECRET_KEY, create_app
 
 
 def test_api_docs_include_json_request_examples(tmp_path):
@@ -281,7 +281,7 @@ def test_expired_tokens_and_user_isolation(tmp_path):
 
         expired_token = jwt.encode(
             {"sub": "1", "exp": datetime.now(timezone.utc) - timedelta(minutes=5)},
-            "tamana-dev-secret-key",
+            SECRET_KEY,
             algorithm="HS256",
         )
         expired_headers = {"Authorization": f"Bearer {expired_token}"}
