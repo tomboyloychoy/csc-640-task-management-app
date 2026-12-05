@@ -128,7 +128,7 @@ With the local app running, use `http://127.0.0.1:8000` as the base URL:
 
 ## GitHub Pages demo
 
-The Pages workflow publishes the static website from `frontend/` and Hugo documentation from
+The Pages workflow publishes the static website from `code/frontend/` and the documentation from
 `docs/`. The public URLs are
 <https://tomboyloychoy.github.io/csc-640-task-management-app/> and
 <https://tomboyloychoy.github.io/csc-640-task-management-app/docs/> once Pages is enabled and the
@@ -137,11 +137,12 @@ above for the backend.
 
 ## Project layout
 
-- `app/main.py` — FastAPI routes and application lifecycle
+- `app/main.py` — Stage 2 FastAPI routes and application lifecycle
 - `app/models.py` — SQLAlchemy user and task models
 - `app/schemas.py` — typed API request and response schemas
 - `app/security.py` — password hashing and JWT helpers
 - `app/migrations.py` — explicit SQLite schema migrations
-- `frontend/` — responsive browser interface
-- `docs/` — Hugo project and API documentation
+- `code/app/main.py` — preserved Stage 1 implementation
+- `code/frontend/` — responsive browser interface
+- `docs/` — API documentation and PDF
 - `tests/` — API integration and persistence tests

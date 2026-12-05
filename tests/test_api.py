@@ -41,8 +41,11 @@ def test_docs_page_uses_read_only_swagger_ui(tmp_path):
 
 def test_browser_test_page_is_available(tmp_path):
     with TestClient(create_app(tmp_path / "test-page.db")) as client:
+        home = client.get("/")
         response = client.get("/test-page")
 
+    assert home.status_code == 200
+    assert "auth-screen" in home.text
     assert response.status_code == 200
     assert "Tamana API Browser Test" in response.text
     assert "/api/admin/users" in response.text
