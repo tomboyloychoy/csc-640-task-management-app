@@ -1,11 +1,16 @@
-import sqlite3
+﻿import sqlite3
 from datetime import datetime, timedelta, timezone
 
 import bcrypt
 import jwt
 from fastapi.testclient import TestClient
+import pytest
+from sqlalchemy import event, select
 
-from code.app.main import create_app
+from app.database import close_database, create_database, get_session
+from app.migrations import migrate_database
+from app.main import SECRET_KEY, create_app
+from app.models import Task
 
 
 def test_api_docs_include_json_request_examples(tmp_path):
@@ -36,8 +41,11 @@ def test_docs_page_uses_read_only_swagger_ui(tmp_path):
 
 def test_browser_test_page_is_available(tmp_path):
     with TestClient(create_app(tmp_path / "test-page.db")) as client:
+        home = client.get("/")
         response = client.get("/test-page")
 
+    assert home.status_code == 200
+    assert "auth-screen" in home.text
     assert response.status_code == 200
     assert "Tamana API Browser Test" in response.text
     assert "/api/admin/users" in response.text
@@ -84,6 +92,7 @@ def test_legacy_database_migrates_user_id_and_preserves_tasks(tmp_path):
 
 def test_legacy_email_accounts_migrate_to_usernames_and_keep_tasks(tmp_path):
     db_path = tmp_path / "legacy-users.db"
+    bcrypt_hash = bcrypt.hashpw(b"secret123", bcrypt.gensalt()).decode("utf-8")
     with sqlite3.connect(db_path) as connection:
         connection.execute(
             """
@@ -99,10 +108,10 @@ def test_legacy_email_accounts_migrate_to_usernames_and_keep_tasks(tmp_path):
         )
         connection.execute(
             """
-            INSERT INTO users (id, email, password_hash, display_name, created_at)
-            VALUES (1, 'alice@example.com', ?, 'Alice', '2026-11-15T00:00:00+00:00')
+            INSERT INTO users (id, email, password_hash, display_name, is_admin, created_at)
+            VALUES (1, 'alice@example.com', ?, 'Alice', 1, '2026-11-15T00:00:00+00:00')
             """,
-            (bcrypt.hashpw(b"secret123", bcrypt.gensalt()).decode("utf-8"),),
+            (bcrypt_hash,),
         )
         connection.execute(
             """
@@ -132,12 +141,21 @@ def test_legacy_email_accounts_migrate_to_usernames_and_keep_tasks(tmp_path):
         headers = {"Authorization": f"Bearer {token}"}
         profile = client.get("/api/users/me", headers=headers)
         tasks = client.get("/api/tasks", headers=headers)
+        admin_users = client.get("/api/admin/users", headers=headers)
 
     assert profile.status_code == 200
     assert profile.json()["username"] == "alice"
     assert "email" not in profile.json()
+    assert admin_users.status_code == 200
     assert tasks.status_code == 200
     assert tasks.json()[0]["id"] == 5
+    assert tasks.json()[0]["user_id"] == 1
+    with sqlite3.connect(db_path) as connection:
+        migrated_user = connection.execute(
+            "SELECT password_hash, display_name, is_admin FROM users WHERE id = 1"
+        ).fetchone()
+    assert migrated_user[0] == bcrypt_hash
+    assert migrated_user[1:] == ("Alice", 1)
 
 
 def _token(client, username, password):
@@ -205,6 +223,7 @@ def test_auth_and_task_lifecycle(tmp_path):
 
         assert client.delete(f"/api/tasks/{created['id']}", headers=headers).status_code == 204
         assert client.delete(f"/api/tasks/{created['id']}", headers=headers).status_code == 404
+        assert "Research" not in client.get("/api/tags", headers=headers).json()
 
 
 def test_authentication_and_admin_controls(tmp_path):
@@ -222,7 +241,6 @@ def test_authentication_and_admin_controls(tmp_path):
         assert client.get("/api/tasks", headers=alice_headers).status_code == 200
         assert client.get("/api/tasks", headers={}).status_code == 401
         assert client.get("/api/tasks", headers={"Authorization": "Bearer not-a-valid-token"}).status_code == 401
-
         with sqlite3.connect(db_path) as connection:
             connection.execute(
                 "INSERT INTO users (username, password_hash, display_name, is_admin, created_at) VALUES (?, ?, ?, 1, ?)",
@@ -267,6 +285,101 @@ def test_invalid_inputs_are_rejected(tmp_path):
         assert invalid_patch.status_code == 422
 
 
+def test_typed_schemas_enforce_boundaries_without_echoing_credentials(tmp_path):
+    db_path = tmp_path / "schema-boundaries.db"
+    with TestClient(create_app(db_path)) as client:
+        invalid_registration = client.post(
+            "/api/auth/register",
+            json={
+                "username": "validuser",
+                "password": "do-not-echo-this",
+                "display_name": "x" * 81,
+            },
+        )
+        assert invalid_registration.status_code == 422
+        assert invalid_registration.json()["detail"]
+        assert "do-not-echo-this" not in invalid_registration.text
+
+        invalid_username_type = client.post(
+            "/api/auth/register",
+            json={"username": 12345, "password": "secret123"},
+        )
+        assert invalid_username_type.status_code == 422
+
+        register = client.post(
+            "/api/auth/register",
+            json={
+                "username": "boundaryuser",
+                "password": "secret123",
+                "display_name": "n" * 80,
+            },
+        )
+        assert register.status_code == 201
+        assert len(register.json()["display_name"]) == 80
+
+        token = _token(client, "boundaryuser", "secret123")
+        headers = {"Authorization": f"Bearer {token}"}
+        assert client.post(
+            "/api/tasks",
+            headers=headers,
+            json={"title": "x" * 161},
+        ).status_code == 422
+        assert client.post(
+            "/api/tasks",
+            headers=headers,
+            json={"title": 123},
+        ).status_code == 422
+        assert client.post(
+            "/api/tasks",
+            headers=headers,
+            json={"title": "Invalid priority", "priority": "urgent"},
+        ).status_code == 422
+        assert client.put(
+            "/api/tasks/1",
+            headers=headers,
+            json={"title": "Invalid completed", "completed": "false"},
+        ).status_code == 422
+        max_title = client.post(
+            "/api/tasks",
+            headers=headers,
+            json={"title": "x" * 160},
+        )
+        assert max_title.status_code == 201
+        assert len(max_title.json()["title"]) == 160
+
+        with sqlite3.connect(db_path) as connection:
+            assert connection.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 1
+
+
+def test_user_and_admin_outputs_never_expose_password_hashes(tmp_path):
+    db_path = tmp_path / "redaction.db"
+    with TestClient(create_app(db_path)) as client:
+        registration = client.post(
+            "/api/auth/register",
+            json={"username": "alice", "password": "secret123", "display_name": "Alice"},
+        )
+        assert registration.status_code == 201
+        with sqlite3.connect(db_path) as connection:
+            password_hash = connection.execute(
+                "SELECT password_hash FROM users WHERE username = 'alice'"
+            ).fetchone()[0]
+            connection.execute(
+                "UPDATE users SET is_admin = 1 WHERE username = 'alice'"
+            )
+            connection.commit()
+
+        headers = {"Authorization": f"Bearer {_token(client, 'alice', 'secret123')}"}
+        profile = client.get("/api/users/me", headers=headers)
+        admin_users = client.get("/api/admin/users", headers=headers)
+
+    assert profile.status_code == 200
+    assert admin_users.status_code == 200
+    assert password_hash not in profile.text
+    assert password_hash not in admin_users.text
+    assert "password_hash" not in profile.json()
+    assert all("password_hash" not in user for user in admin_users.json())
+
+
 def test_expired_tokens_and_user_isolation(tmp_path):
     app = create_app(tmp_path / "test.db")
     with TestClient(app) as client:
@@ -281,7 +394,7 @@ def test_expired_tokens_and_user_isolation(tmp_path):
 
         expired_token = jwt.encode(
             {"sub": "1", "exp": datetime.now(timezone.utc) - timedelta(minutes=5)},
-            "tamana-dev-secret-key",
+            SECRET_KEY,
             algorithm="HS256",
         )
         expired_headers = {"Authorization": f"Bearer {expired_token}"}
@@ -314,6 +427,7 @@ def test_expired_tokens_and_user_isolation(tmp_path):
         task_id = created.json()["id"]
 
         assert client.get("/api/tasks", headers=bob_headers).json() == []
+        assert "Research" not in client.get("/api/tags", headers=bob_headers).json()
         assert client.put(
             f"/api/tasks/{task_id}",
             headers=bob_headers,
@@ -324,3 +438,165 @@ def test_expired_tokens_and_user_isolation(tmp_path):
         alice_after = client.get("/api/tasks", headers=alice_headers).json()
         assert len(alice_after) == 1
         assert alice_after[0]["id"] == task_id
+
+
+def test_task_queries_preserve_filters_ordering_and_close_sessions(tmp_path):
+    app = create_app(tmp_path / "sqlalchemy-tasks.db")
+    engine = app.state.database.engine
+    sql_records = []
+    checkouts = []
+    checkins = []
+
+    def record_sql(connection, cursor, statement, parameters, context, executemany):
+        sql_records.append((statement, parameters))
+
+    def record_checkout(*args):
+        checkouts.append(args)
+
+    def record_checkin(*args):
+        checkins.append(args)
+
+    event.listen(engine, "before_cursor_execute", record_sql)
+    event.listen(engine, "checkout", record_checkout)
+    event.listen(engine, "checkin", record_checkin)
+
+    try:
+        with TestClient(app) as client:
+            assert client.post(
+                "/api/auth/register",
+                json={"username": "queryuser", "password": "secret123"},
+            ).status_code == 201
+            headers = {"Authorization": f"Bearer {_token(client, 'queryuser', 'secret123')}"}
+
+            def create_task(title, due_date, tag="Research"):
+                response = client.post(
+                    "/api/tasks",
+                    headers=headers,
+                    json={"title": title, "due_date": due_date, "tag": tag},
+                )
+                assert response.status_code == 201
+                return response.json()
+
+            create_task("later due", "2026-12-03")
+            create_task("literal 100%_target", "2026-12-02")
+            create_task("wildcard 100abctarget", "2026-12-01", tag="Other")
+            completed = create_task("completed task", "2026-11-30")
+            updated = client.put(
+                f"/api/tasks/{completed['id']}",
+                headers=headers,
+                json={
+                    "title": completed["title"],
+                    "description": completed["description"],
+                    "tag": completed["tag"],
+                    "due_date": completed["due_date"],
+                    "priority": completed["priority"],
+                    "completed": True,
+                },
+            )
+            assert updated.status_code == 200
+            create_task("no due date", None)
+
+            tasks = client.get("/api/tasks", headers=headers).json()
+            assert [task["title"] for task in tasks] == [
+                "wildcard 100abctarget",
+                "literal 100%_target",
+                "later due",
+                "no due date",
+                "completed task",
+            ]
+            assert [
+                task["title"]
+                for task in client.get("/api/tasks", headers=headers, params={"q": "%_"}).json()
+            ] == ["literal 100%_target"]
+            assert [
+                task["title"]
+                for task in client.get(
+                    "/api/tasks",
+                    headers=headers,
+                    params={
+                        "status_filter": "active",
+                        "tag": "research",
+                        "q": "literal",
+                    },
+                ).json()
+            ] == ["literal 100%_target"]
+            assert client.get(
+                "/api/tasks",
+                headers=headers,
+                params={"q": "no matching task"},
+            ).json() == []
+            assert len(
+                client.get("/api/tasks", headers=headers, params={"tag": "research"}).json()
+            ) == 4
+            assert [task["title"] for task in client.get(
+                "/api/tasks",
+                headers=headers,
+                params={"status_filter": "active"},
+            ).json()] == [
+                "wildcard 100abctarget",
+                "literal 100%_target",
+                "later due",
+                "no due date",
+            ]
+
+        assert checkouts
+        assert len(checkouts) == len(checkins)
+    finally:
+        event.remove(engine, "before_cursor_execute", record_sql)
+        event.remove(engine, "checkout", record_checkout)
+        event.remove(engine, "checkin", record_checkin)
+
+    statements = [statement.lower() for statement, _ in sql_records]
+    assert any("from users" in statement and "where users.username = ?" in statement for statement in statements)
+    assert any(
+        "from tasks" in statement
+        and "where tasks.user_id = ?" in statement
+        and "order by tasks.completed asc" in statement
+        and "tasks.due_date is null asc" in statement
+        for statement in statements
+    )
+    assert any(
+        "tasks.title like ?" in statement and "escape" in statement
+        for statement in statements
+    )
+    search_parameters = [
+        parameter
+        for statement, parameters in sql_records
+        if "tasks.title like ?" in statement.lower()
+        for parameter in parameters
+        if isinstance(parameter, str)
+    ]
+    assert any("%\\%\\_%" in parameter for parameter in search_parameters)
+
+
+def test_request_session_rolls_back_failed_transaction(tmp_path):
+    db_path = tmp_path / "rollback.db"
+    database = create_database(db_path)
+    migrate_database(db_path)
+    session_generator = get_session(database)
+    session = next(session_generator)
+
+    session.add(
+        Task(
+            title="must roll back",
+            description="",
+            tag="Work",
+            due_date=None,
+            priority="normal",
+            completed=False,
+            created_at=datetime.now(timezone.utc).isoformat(),
+        )
+    )
+    session.flush()
+
+    with pytest.raises(RuntimeError, match="simulated request failure"):
+        session_generator.throw(RuntimeError("simulated request failure"))
+
+    try:
+        with database.session_factory() as verification_session:
+            persisted = verification_session.scalar(
+                select(Task).where(Task.title == "must roll back")
+            )
+            assert persisted is None
+    finally:
+        close_database(database)
