@@ -89,18 +89,18 @@ case-insensitive tag filtering, and ordering. A simulated request failure rolled
 
 ## 9. Add continuous integration
 
-- [ ] Add GitHub Actions CI for pull requests targeting `main` and pushes to `main`; `stage-2`
+- [x] Add GitHub Actions CI for pull requests targeting `main` and pushes to `main`; `stage-2`
   is retained for records only.
-- [ ] Install dependencies from manifests and run tests plus justified static quality checks.
+- [x] Install dependencies from manifests and run tests plus justified static quality checks.
 - [ ] Ensure failures block merge/deployment and pull-request workflows receive no production
   secrets.
 
 ## 10. Publish and deploy with CD
 
-- [ ] Configure Docker Compose and a persistent SQLite volume.
-- [ ] Keep GitHub Pages publication of the static demo and documentation, gated on CI.
-- [ ] Configure an opt-in deployment on a protected Windows runner after `main` CI succeeds.
-- [ ] Add and configure a non-sensitive readiness endpoint for Docker health checks.
+- [x] Configure Docker Compose and a persistent SQLite volume.
+- [x] Keep GitHub Pages publication of the static demo and documentation, gated on CI.
+- [x] Configure an opt-in deployment on a protected Windows runner after `main` CI succeeds.
+- [x] Add and configure a non-sensitive readiness endpoint for Docker health checks.
 - [ ] Configure the runner, production secrets, and GitHub branch/environment protection.
 - [ ] Verify the remote workflow and deployment, including persistence; record actual results.
 
