@@ -28,8 +28,6 @@ CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
 
 FROM app AS acceptance
 USER root
-COPY requirements-dev.txt ./
-RUN pip install --no-cache-dir -r requirements-dev.txt
 COPY tests/test_acceptance.py ./tests/test_acceptance.py
 ENV TAMANA_DATABASE_PATH=/tmp/tamana-acceptance-unused.db
 USER tamana

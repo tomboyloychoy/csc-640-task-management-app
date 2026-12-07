@@ -12,126 +12,154 @@ Tamana is a task-management app with a React frontend, FastAPI and SQLite backen
 - Keep backend data in SQLite at `data/tamana.db`
 - Save Pages demo data in browser-local storage (not shared or synced across devices)
 
-## Run locally
+## Setup
 
-Python 3.10 or newer and Node.js 22 are required for the non-Docker setup. Python 3.12.7 was used
-for the verified setup; other versions have not been verified. Clone the `main` branch and run the
-commands from the repository root. Docker builds the frontend without a local Node installation.
-
-### Windows (PowerShell)
-
-```powershell
-git clone --branch main --single-branch https://github.com/tomboyloychoy/csc-640-task-management-app.git
-Set-Location csc-640-task-management-app
-python --version
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install --upgrade pip
-.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
-npm --prefix frontend ci
-npm --prefix frontend run build
-if (-not (Test-Path .env)) { Copy-Item .env.example .env }
-```
-
-### macOS/Linux (Bash)
+Clone the repository and run the following instructions from its root. If you already have the
+repository, skip the clone.
 
 ```bash
-git clone --branch main --single-branch https://github.com/tomboyloychoy/csc-640-task-management-app.git
+git clone --branch main https://github.com/tomboyloychoy/csc-640-task-management-app.git
 cd csc-640-task-management-app
-python3.12 --version
-python3.12 -m venv .venv
+```
+
+### Option 1: Run locally
+
+Install Python 3.11 or newer and Node.js 22. On Windows, run these commands in PowerShell:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\setup-local.ps1
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --env-file .env
+```
+
+The setup script installs dependencies, builds the frontend, and creates `.env` with a random
+signing key if it does not exist. It leaves an existing `.env` unchanged; if it still has the
+placeholder key, replace it with a unique random key before starting. Keep the key stable:
+changing it signs out existing users. Do not commit the key or `.env`.
+
+To generate a replacement key for an existing `.env`, run
+`.\.venv\Scripts\python.exe -c "import secrets; print(secrets.token_urlsafe(48))"` and copy the
+result into `TAMANA_SECRET_KEY`.
+
+On macOS/Linux, use Bash:
+
+```bash
+python3 --version
+python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install -r requirements-dev.txt
+python -m pip install -r requirements.txt
 npm --prefix frontend ci
 npm --prefix frontend run build
 cp -n .env.example .env
+python -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
 
-`requirements-dev.txt` installs the runtime packages and test tools. `.env` is ignored by Git; the
-copy commands leave an existing `.env` untouched. Replace the placeholder `TAMANA_SECRET_KEY` in
-`.env` with a locally generated key. Generate one with Python:
+If `.env` still has the placeholder, copy the printed key into it as `TAMANA_SECRET_KEY`. The
+copy command does not overwrite an existing `.env`. Start the app with the environment activated:
 
-The React/Vite build creates `frontend/dist`, which FastAPI serves. Re-run
-`npm --prefix frontend run build` after changing frontend source, before running the application or
-browser tests. Build artifacts and `node_modules` are not committed.
-
-```powershell
-.\.venv\Scripts\python.exe -c "import secrets; print(secrets.token_urlsafe(48))"
+```bash
+python -m uvicorn app.main:app --reload --env-file .env
 ```
 
-On macOS/Linux, run the same command using `python -c` from the activated virtual environment.
-Changing the signing key invalidates existing tokens, so users must log in again.
+Open <http://127.0.0.1:8000>, register an account, and log in. Press Ctrl+C to stop the server.
+The database is created at `data/tamana.db`. Re-run `npm --prefix frontend run build` after
+changing the frontend; FastAPI serves the generated `frontend/dist` directory.
+`requirements.txt` contains both application and test dependencies.
 
-- Set `TAMANA_SECRET_KEY` to a unique, random signing key. Do not commit real secrets.
-- Set `TAMANA_TOKEN_TTL_MINUTES` to a positive token lifetime in minutes.
-- Set `TAMANA_DATABASE_PATH` to an SQLite file path to override `data/tamana.db`. An explicit
-  path supplied to `create_app()` takes precedence, including in tests.
-- To provision an initial administrator, set both `TAMANA_ADMIN_USERNAME` and
-  `TAMANA_ADMIN_PASSWORD`. The password must be at least eight characters; there is no default
-  administrator password. Provisioning only creates the account if that username does not already
-  exist.
+The versions used for testing were:
 
-Install Chromium for browser tests, then run the complete test suite:
+- Python 3.12.7 and pip 24.2 locally on Windows.
+- Python 3.12.16 and pip 25.0.1 in the Docker application image.
+- Node.js 22.23.5 and npm 10.9.9 in the Docker frontend build.
+- React 19.3.1 and Vite 6.4.6, locked in `frontend/package-lock.json`.
+
+Python 3.11 and versions above 3.12 have not been verified. Docker image tags track the Python
+3.12 and Node.js 22 release series, so their exact versions may change. Python dependencies are
+pinned in `requirements.txt`.
+
+**Alternative: use `run.sh`.** After completing the local setup and configuring `.env`, you can
+start the app from Bash instead of running the Uvicorn command above. On Windows, use Git Bash:
+
+```bash
+# Windows Git Bash
+source .venv/Scripts/activate
+bash run.sh
+```
+
+```bash
+# macOS/Linux
+source .venv/bin/activate
+bash run.sh
+```
+
+The script installs the locked frontend dependencies, rebuilds the frontend, and starts the app
+without auto-reload. It does not create the virtual environment, install Python dependencies, or
+configure `.env`. Press Ctrl+C to stop it.
+
+### Option 2: Run with Docker
+
+Install Docker Desktop with Compose and start its engine. No local Python or Node.js installation
+is needed. Create `.env` without overwriting an existing file:
 
 ```powershell
+# Windows PowerShell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+```
+
+```bash
+# macOS/Linux
+cp -n .env.example .env
+```
+
+Generate a signing key using Docker:
+
+```bash
+docker run --rm python:3.12-slim python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+If `.env` still has the placeholder, copy the printed value into it as `TAMANA_SECRET_KEY`.
+Keep an existing key unchanged so users remain signed in. Then run:
+
+```bash
+docker compose up --build --detach --wait
+```
+
+Alternatively, run `bash setup.sh` from Git Bash on Windows or Bash on macOS/Linux. It runs the
+same Docker Compose startup with a 120-second readiness timeout. It requires Docker and the
+configured `.env`; it does not create `.env` or configure the signing key.
+
+Open <http://127.0.0.1:8000>. Docker stores data separately from the local Python setup in the
+`tamana-stage2_tamana-data` volume. Use `docker compose down` to stop the app without deleting
+the data. Do not use `down --volumes` unless you intend to delete that database.
+
+### Optional configuration
+
+- `TAMANA_TOKEN_TTL_MINUTES`: positive token lifetime in minutes.
+- `TAMANA_DATABASE_PATH`: local SQLite path; Docker uses its own volume.
+- `TAMANA_ADMIN_USERNAME` and `TAMANA_ADMIN_PASSWORD`: set both to create an initial administrator
+  at startup. The password must contain at least eight characters; there is no default password.
+  An existing account with that username is not changed.
+
+## Tests
+
+After completing the local setup, install Chromium and run the tests:
+
+```powershell
+# Windows
 .\.venv\Scripts\python.exe -m playwright install chromium
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-The same command works on macOS/Linux with the virtual environment activated.
-
-Start the application and open <http://127.0.0.1:8000>:
-
-```powershell
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --env-file .env
-```
-
-On macOS/Linux with the virtual environment activated, use
-`python -m uvicorn app.main:app --reload --env-file .env`.
-The database and supported legacy schema migrations are initialized when the app starts. User,
-authentication, task, and tag operations use SQLAlchemy sessions and typed API schemas. The app
-factory accepts a database path for isolated tests.
-
-### Run with Docker
-
-Install Docker Desktop with the Compose plugin and start its engine. Configure `.env` as above,
-including a unique random `TAMANA_SECRET_KEY`. From the repository root in Git Bash:
-
 ```bash
-bash setup.sh
-```
-
-Alternatively, run `docker compose up --build --detach --wait` in PowerShell. The API listens
-only on this computer at <http://127.0.0.1:8000>. Docker stores its SQLite database in the
-`tamana-stage2_tamana-data` named volume; it is separate from the local Python database.
-`docker compose down` stops the app without deleting that volume. Never use `down --volumes`
-unless you intentionally want to delete that database.
-
-For the non-Docker setup, `bash run.sh` installs the locked frontend dependencies, builds React, and
-starts the locally installed Python application using `.env`. The scripts are project-specific wrappers around the
-[Docker Compose CLI](https://docs.docker.com/reference/cli/docker/compose/up/) and
-[Uvicorn CLI](https://www.uvicorn.org/settings/).
-
-## Tests
-
-Install the development dependencies and run the test suite from the repository root:
-
-```powershell
-python -m pip install -r requirements-dev.txt
-npm --prefix frontend ci
-npm --prefix frontend run build
+# macOS/Linux, with .venv activated
 python -m playwright install chromium
 python -m pytest -q
 ```
 
-The API integration tests use temporary SQLite databases. They cover authentication, profile and
-administrator access, password redaction, task ownership and filtering, SQL query shape, session
-cleanup, rollback, and supported legacy database migrations. The API acceptance suite is in
-`tests/test_acceptance.py`. Browser tests exercise registration, login, session restoration,
-sign-out, user isolation, and the static demo.
+The tests cover the API and React interface, using temporary databases. Container-only tests are
+skipped unless the container test script is used.
 
-To build the image, start an isolated Compose project, test its HTTP API, and confirm its SQLite
-data survives container recreation, install the development dependencies and run in Git Bash:
+To build the image, test its HTTP API, and confirm its SQLite data survives container recreation,
+first complete the local setup and then run in Git Bash (or Bash on macOS/Linux):
 
 ```bash
 bash .github/scripts/test-container.sh
@@ -189,7 +217,7 @@ above for the backend.
 
 The CI workflow runs on pull requests targeting `main` and on pushes to `main`. The `stage-2`
 branch is retained for records and does not trigger CI or deployment. CI builds the React frontend,
-installs `requirements-dev.txt`, checks Python syntax, runs the test suite, and builds and tests Docker
+installs `requirements.txt`, checks Python syntax, runs the test suite, and builds and tests Docker
 Compose with an isolated database. Pages publishes the tested frontend artifact, and optional Docker deployment runs only after those checks
 pass on a push to `main`;
 pull-request jobs do not receive production secrets. Configure GitHub branch protection for
@@ -244,5 +272,5 @@ running an older image.
 - `frontend/` — React/Vite browser interface and build configuration
 - `docs/` — Hugo project and API documentation
 - `tests/` — API integration and persistence tests
-- `Dockerfile`, `compose.yaml`, `setup.sh`, `run.sh` — application packaging and startup
+- `Dockerfile`, `compose.yaml`, `setup.sh`, `run.sh`, `setup-local.ps1` — packaging and startup
 - `comparison.md` — engineering comparison and verification evidence

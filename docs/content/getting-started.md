@@ -5,7 +5,7 @@ description: "Run Tamana and reproduce the current API test results."
 
 ## Requirements
 
-- Python 3.10 or newer
+- Python 3.11 or newer
 - pip
 - Node.js 22 and npm for the non-Docker frontend build
 
@@ -30,7 +30,7 @@ FastAPI serves the generated React build from `frontend/dist`; rebuild it after 
 ## Run tests
 
 ```powershell
-python -m pip install -r requirements-dev.txt
+python -m pip install -r requirements.txt
 npm --prefix frontend ci
 npm --prefix frontend run build
 python -m playwright install chromium
