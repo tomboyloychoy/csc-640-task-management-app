@@ -1,4 +1,6 @@
 import os
+import re
+from urllib.parse import urljoin
 
 import httpx
 import pytest
@@ -11,7 +13,13 @@ import pytest
 def test_container_api_workflow():
     with httpx.Client(base_url=os.environ["TAMANA_TEST_BASE_URL"], timeout=10) as client:
         assert client.get("/healthz").json() == {"status": "ok"}
-        assert client.get("/").status_code == 200
+        page = client.get("/")
+        assert page.status_code == 200
+        scripts = re.findall(r'src="([^"]+\.js)"', page.text)
+        styles = re.findall(r'href="([^"]+\.css)"', page.text)
+        assert scripts and styles
+        for asset in scripts + styles:
+            assert client.get(urljoin("/", asset)).status_code == 200
         assert client.get("/api/tasks").status_code == 401
 
         payload = {"username": "container_user", "password": "TestPassword123!"}

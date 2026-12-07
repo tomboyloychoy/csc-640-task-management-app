@@ -1,6 +1,6 @@
 # Tamana
 
-Tamana is a task-management app with a FastAPI and SQLite backend and a static GitHub Pages demo. The backend supports user accounts, bearer-token authentication, profiles, administrator user listing, and user-owned tasks. The Pages demo is static and saves its tasks in the visitor's browser.
+Tamana is a task-management app with a React frontend, FastAPI and SQLite backend, and a static GitHub Pages demo. The backend supports user accounts, bearer-token authentication, profiles, administrator user listing, and user-owned tasks. The Pages demo is static and saves its tasks in the visitor's browser.
 
 ## Features
 
@@ -14,8 +14,9 @@ Tamana is a task-management app with a FastAPI and SQLite backend and a static G
 
 ## Run locally
 
-Python 3.10 or newer is required. Python 3.12.7 was used for the verified setup; other versions
-have not been verified. Clone the `main` branch and run the commands from the repository root.
+Python 3.10 or newer and Node.js 22 are required for the non-Docker setup. Python 3.12.7 was used
+for the verified setup; other versions have not been verified. Clone the `main` branch and run the
+commands from the repository root. Docker builds the frontend without a local Node installation.
 
 ### Windows (PowerShell)
 
@@ -26,6 +27,8 @@ python --version
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --upgrade pip
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+npm --prefix frontend ci
+npm --prefix frontend run build
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
@@ -39,12 +42,18 @@ python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
 python -m pip install -r requirements-dev.txt
+npm --prefix frontend ci
+npm --prefix frontend run build
 cp -n .env.example .env
 ```
 
 `requirements-dev.txt` installs the runtime packages and test tools. `.env` is ignored by Git; the
 copy commands leave an existing `.env` untouched. Replace the placeholder `TAMANA_SECRET_KEY` in
 `.env` with a locally generated key. Generate one with Python:
+
+The React/Vite build creates `frontend/dist`, which FastAPI serves. Re-run
+`npm --prefix frontend run build` after changing frontend source, before running the application or
+browser tests. Build artifacts and `node_modules` are not committed.
 
 ```powershell
 .\.venv\Scripts\python.exe -c "import secrets; print(secrets.token_urlsafe(48))"
@@ -98,8 +107,8 @@ only on this computer at <http://127.0.0.1:8000>. Docker stores its SQLite datab
 `docker compose down` stops the app without deleting that volume. Never use `down --volumes`
 unless you intentionally want to delete that database.
 
-For the non-Docker setup, `bash run.sh` starts the locally installed Python application using
-`.env`. The scripts are project-specific wrappers around the
+For the non-Docker setup, `bash run.sh` installs the locked frontend dependencies, builds React, and
+starts the locally installed Python application using `.env`. The scripts are project-specific wrappers around the
 [Docker Compose CLI](https://docs.docker.com/reference/cli/docker/compose/up/) and
 [Uvicorn CLI](https://www.uvicorn.org/settings/).
 
@@ -109,6 +118,8 @@ Install the development dependencies and run the test suite from the repository 
 
 ```powershell
 python -m pip install -r requirements-dev.txt
+npm --prefix frontend ci
+npm --prefix frontend run build
 python -m playwright install chromium
 python -m pytest -q
 ```
@@ -167,8 +178,8 @@ With the local app running, use `http://127.0.0.1:8000` as the base URL:
 
 ## GitHub Pages demo
 
-The Pages workflow publishes the static website from `frontend/` and Hugo documentation from
-`docs/`. The public URLs are
+The Pages workflow publishes the tested React build from `frontend/dist` and Hugo documentation
+from `docs/`. The public URLs are
 <https://tomboyloychoy.github.io/csc-640-task-management-app/> and
 <https://tomboyloychoy.github.io/csc-640-task-management-app/docs/> once Pages is enabled and the
 deployment workflow completes. GitHub Pages cannot run FastAPI or SQLite; use the local instructions
@@ -177,9 +188,9 @@ above for the backend.
 ## CI and production deployment
 
 The CI workflow runs on pull requests targeting `main` and on pushes to `main`. The `stage-2`
-branch is retained for records and does not trigger CI or deployment. CI installs
-`requirements-dev.txt`, checks Python syntax, runs the test suite, and builds and tests Docker
-Compose with an isolated database. Pages and optional Docker deployment run only after those checks
+branch is retained for records and does not trigger CI or deployment. CI builds the React frontend,
+installs `requirements-dev.txt`, checks Python syntax, runs the test suite, and builds and tests Docker
+Compose with an isolated database. Pages publishes the tested frontend artifact, and optional Docker deployment runs only after those checks
 pass on a push to `main`;
 pull-request jobs do not receive production secrets. Configure GitHub branch protection for
 `main` to require the `CI / test` check and restrict bypasses. This repository setting must be
@@ -230,7 +241,7 @@ running an older image.
 - `app/schemas.py` — typed API request and response schemas
 - `app/security.py` — password hashing and JWT helpers
 - `app/migrations.py` — explicit SQLite schema migrations
-- `frontend/` — responsive browser interface
+- `frontend/` — React/Vite browser interface and build configuration
 - `docs/` — Hugo project and API documentation
 - `tests/` — API integration and persistence tests
 - `Dockerfile`, `compose.yaml`, `setup.sh`, `run.sh` — application packaging and startup

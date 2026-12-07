@@ -8,14 +8,15 @@ Both implementations support username-based authentication and user-owned tasks.
 
 The higher-level tools centralize some recurring work: SQLAlchemy maps records and manages sessions;
 Pydantic validates typed requests and structures responses; Docker Compose builds and starts the
-application with a persistent SQLite volume; and GitHub Actions is configured to run checks and
+application with a persistent SQLite volume; React structures the growing browser interface into
+components; and GitHub Actions is configured to run checks and
 publish the Hugo documentation. These tools do not remove the need to understand SQL, authorization,
 validation rules, or deployment behavior. Developers still maintain explicit schema migrations,
 review query behavior, write and interpret tests, protect signing keys, back up SQLite, and configure
 GitHub and any self-hosted runner.
 
 The tools introduce costs as well as benefits. SQLAlchemy adds session and transaction lifecycle
-complexity, Pydantic introduces schema dependencies, and Docker requires an installed, running
+complexity, Pydantic introduces schema dependencies, React requires a Node.js build, and Docker requires an installed, running
 engine and careful handling of persistent volumes. The automated deployment is optional and its
 real runner configuration remains unverified. The static Pages demo does not host the API.
 
