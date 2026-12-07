@@ -24,21 +24,25 @@ cd csc-640-task-management-app
 
 ### Option 1: Run locally
 
-Install Python 3.11 or newer and Node.js 22. On Windows, run these commands in PowerShell:
+Install Python 3.12 (tested) or newer and Node.js 22. On Windows, run these commands in PowerShell:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\setup-local.ps1
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --env-file .env
+python --version
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+npm.cmd --prefix frontend ci
+npm.cmd --prefix frontend run build
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+.\.venv\Scripts\python.exe -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
 
-The setup script installs dependencies, builds the frontend, and creates `.env` with a random
-signing key if it does not exist. It leaves an existing `.env` unchanged; if it still has the
-placeholder key, replace it with a unique random key before starting. Keep the key stable:
-changing it signs out existing users. Do not commit the key or `.env`.
+If `.env` still has the placeholder, copy the printed key into it as `TAMANA_SECRET_KEY`. The
+copy command does not overwrite an existing `.env`. Keep the key stable: changing it signs out
+existing users. Do not commit the key or `.env`. Then start the app:
 
-To generate a replacement key for an existing `.env`, run
-`.\.venv\Scripts\python.exe -c "import secrets; print(secrets.token_urlsafe(48))"` and copy the
-result into `TAMANA_SECRET_KEY`.
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --env-file .env
+```
 
 On macOS/Linux, use Bash:
 
@@ -61,8 +65,9 @@ python -m uvicorn app.main:app --reload --env-file .env
 ```
 
 Open <http://127.0.0.1:8000>, register an account, and log in. Press Ctrl+C to stop the server.
-The database is created at `data/tamana.db`. Re-run `npm --prefix frontend run build` after
-changing the frontend; FastAPI serves the generated `frontend/dist` directory.
+The database is created at `data/tamana.db`. After changing the frontend, rebuild it with
+`npm.cmd --prefix frontend run build` on Windows or `npm --prefix frontend run build` on
+macOS/Linux; FastAPI serves the generated `frontend/dist` directory.
 `requirements.txt` contains both application and test dependencies.
 
 The versions used for testing were:
@@ -72,7 +77,7 @@ The versions used for testing were:
 - Node.js 22.23.5 and npm 10.9.9 in the Docker frontend build.
 - React 19.3.1 and Vite 6.4.6, locked in `frontend/package-lock.json`.
 
-Python 3.11 and versions above 3.12 have not been verified. Docker image tags track the Python
+Python versions above 3.12 have not been verified. Docker image tags track the Python
 3.12 and Node.js 22 release series, so their exact versions may change. Python dependencies are
 pinned in `requirements.txt`.
 
@@ -272,5 +277,5 @@ running an older image.
 - `frontend/` — React/Vite browser interface and build configuration
 - `docs/` — Hugo project and API documentation
 - `tests/` — API integration and persistence tests
-- `Dockerfile`, `compose.yaml`, `setup.sh`, `run.sh`, `setup-local.ps1` — packaging and startup
+- `Dockerfile`, `compose.yaml`, `setup.sh`, `run.sh` — packaging and startup
 - `comparison.md` — engineering comparison and verification evidence
