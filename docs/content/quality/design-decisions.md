@@ -20,10 +20,6 @@ database isolation, owner filters, query ordering, literal search, session clean
 concerns. SQLite remains the supported backend, and migrations still require explicit testing and
 recovery planning.
 
-**Stage 1 comparison:** Stage 1 used direct parameterized SQL. Its unchanged API test suite passed
-against the current implementation (9 passed); this establishes behavior for those cases, not a
-measured productivity or quality improvement.
-
 **Revisit when:** Workload, deployment, data growth, or reliability requirements justify evaluating a
 different database or migration framework.
 

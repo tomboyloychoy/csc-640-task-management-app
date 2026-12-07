@@ -80,9 +80,12 @@ provisioning now requires both environment-provided username and password; the p
 
 Verification record: the unchanged Stage 1 API suite passed against Stage 2 (9 passed); no
 behavior differences were observed in that suite. The expanded Stage 2 suite passed (13 passed).
-All tests create or use temporary SQLite database paths; SQLAlchemy query tests observed owner
-filters, escaped LIKE parameters, case-insensitive tag filtering, and ordering. Request session
-checkout/checkin counts balanced, and a flushed write was absent after a simulated request failure.
+All tests create or use temporary SQLite database paths; SQLAlchemy query tests observed owner filters, escaped LIKE parameters, case-insensitive tag filtering, and ordering. Request session checkout/checkin counts balanced, and a flushed write was absent after a simulated request failure.
+
+Additional verification: the local Python suite passed (26 passed, 2 container-only checks skipped).
+The container acceptance suite passed (11 passed); HTTP and persistence checks also passed using an
+isolated test volume. SQLAlchemy query tests observed owner filters, escaped LIKE parameters,
+case-insensitive tag filtering, and ordering. A simulated request failure rolled back its write.
 
 ## 9. Add continuous integration
 
@@ -100,3 +103,6 @@ checkout/checkin counts balanced, and a flushed write was absent after a simulat
 - [ ] Add and configure a non-sensitive readiness endpoint for Docker health checks.
 - [ ] Configure the runner, production secrets, and GitHub branch/environment protection.
 - [ ] Verify the remote workflow and deployment, including persistence; record actual results.
+
+Local Docker tests use isolated projects and volumes. Production runner setup, GitHub protection,
+and remote workflow execution remain unverified and require account access.

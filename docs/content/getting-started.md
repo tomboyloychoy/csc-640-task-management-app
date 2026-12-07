@@ -27,10 +27,23 @@ The local API is available at `http://127.0.0.1:8000/api`. FastAPI's interactive
 
 ```powershell
 python -m pip install -r requirements-dev.txt
+python -m playwright install chromium
 python -m pytest
 ```
 
 The checked-in API tests use a temporary SQLite database, so they do not depend on or modify `data/tamana.db`. To reproduce the current test evidence from the repository root, run `python -m pytest -q`. Read the output as evidence about only the cases exercised—not as proof that all quality criteria are met.
+
+## Run with Docker
+
+Install Docker Desktop and start its engine. Copy `.env.example` to `.env`, set a unique random
+`TAMANA_SECRET_KEY`, then run `bash setup.sh` from Git Bash or
+`docker compose up --build --detach --wait` from PowerShell. The API listens at
+`http://127.0.0.1:8000` and stores its SQLite database in the `tamana-stage2_tamana-data`
+Docker volume. `docker compose down` stops the app without deleting that volume.
+
+With the development dependencies installed, `bash .github/scripts/test-container.sh` builds an
+isolated test project, runs acceptance tests in a container, checks the HTTP API, and verifies data
+after container recreation. It removes its own test project and volume afterward.
 
 ## GitHub Pages demo
 

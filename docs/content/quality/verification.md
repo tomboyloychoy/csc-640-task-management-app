@@ -7,19 +7,16 @@ Verification determines whether the implementation meets defined expectations. E
 
 ## Observed test result
 
-On 2026-12-04, running the Stage 2 `python -m pytest -q` suite reported **13 passed** and **1
-deprecation warning**. Running the unchanged `stage-1:tests/test_api.py` suite against Stage 2
-reported **9 passed** and the same warning. The warning concerns Starlette's `TestClient`
-integration with `httpx`.
+On 2026-12-06, running `python -m pytest -q tests/test_acceptance.py` reported **11 passed** and
+one deprecation warning concerning Starlette's `TestClient` integration with `httpx`.
 
-The Stage 2 tests use temporary SQLite paths and cover task lifecycle operations, user ownership,
+The tests use temporary SQLite paths and cover task lifecycle operations, user ownership,
 tag scoping, filters, ordering, escaped search, validation, legacy schema and user migrations,
 password redaction, request-session cleanup, and transaction rollback. SQLAlchemy engine events
 confirm task ownership predicates, user lookup, escaped LIKE bindings, and query ordering. Every
 test application uses a test-provided database path; the tests do not use `data/tamana.db`.
 
-The Stage 1 API test assertions were not weakened; no behavior differences were observed in that
-suite. These results establish evidence only for the tested cases, not complete API correctness,
+These results establish evidence only for the tested cases, not complete API correctness,
 accessibility, performance, deployment readiness, or all migration failure scenarios. Re-run checks
 against the version being evaluated; results may differ across code and environments.
 

@@ -19,7 +19,7 @@ Software quality is the degree to which a product reliably meets user needs and 
 - [Quality criteria and product evidence]({{< relref "quality/criteria.md" >}})
 - [Verification results and gaps]({{< relref "quality/verification.md" >}})
 - [Design decisions]({{< relref "quality/design-decisions.md" >}})
-- [Technology evolution: benefits and costs]({{< relref "quality/stages.md" >}})
+- [Technology choices: benefits and costs]({{< relref "quality/stages.md" >}})
 - [API reference]({{< relref "api/_index.md" >}})
 
 The examples distinguish implemented behavior, verified behavior, and proposed work. Keep these categories separate when adding features or reporting progress.

@@ -1,5 +1,6 @@
 ﻿from __future__ import annotations
 
+import logging
 import os
 from collections.abc import Iterator
 from contextlib import asynccontextmanager
@@ -13,7 +14,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import or_, select, text
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.database import close_database, create_database, get_session
@@ -36,10 +37,12 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 FRONTEND_DIR = REPOSITORY_ROOT / "frontend"
 DEFAULT_TAGS = ("School", "Work", "House", "Personal", "Other")
 security = HTTPBearer(auto_error=False)
+logger = logging.getLogger(__name__)
 
 
 def create_app(database_path: Path | str | None = None) -> FastAPI:
-    db_path = Path(database_path) if database_path else REPOSITORY_ROOT / "data" / "tamana.db"
+    configured_path = os.getenv("TAMANA_DATABASE_PATH")
+    db_path = Path(database_path or configured_path or REPOSITORY_ROOT / "data" / "tamana.db")
     database = create_database(db_path)
 
     def connect() -> sqlite3.Connection:
@@ -119,7 +122,11 @@ def create_app(database_path: Path | str | None = None) -> FastAPI:
 
     @application.get("/healthz", include_in_schema=False)
     def healthcheck(session: Session = Depends(database_dependency)) -> dict[str, str]:
-        session.execute(text("SELECT 1"))
+        try:
+            session.execute(text("SELECT 1"))
+        except SQLAlchemyError as exc:
+            logger.error("Readiness database check failed.")
+            raise HTTPException(status_code=503, detail="Service unavailable.") from exc
         return {"status": "ok"}
 
     @application.get("/docs", include_in_schema=False)

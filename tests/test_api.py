@@ -6,11 +6,40 @@ import jwt
 from fastapi.testclient import TestClient
 import pytest
 from sqlalchemy import event, select
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.orm import Session
 
 from app.database import close_database, create_database, get_session
 from app.migrations import migrate_database
 from app.main import SECRET_KEY, create_app
 from app.models import Task
+
+
+def test_configured_database_path_and_explicit_override(tmp_path, monkeypatch):
+    configured = tmp_path / "configured" / "database.db"
+    override = tmp_path / "override.db"
+    monkeypatch.setenv("TAMANA_DATABASE_PATH", str(configured))
+
+    with TestClient(create_app()) as client:
+        assert client.get("/healthz").json() == {"status": "ok"}
+    with TestClient(create_app(override)):
+        pass
+
+    assert configured.is_file()
+    assert override.is_file()
+
+
+def test_healthcheck_hides_database_errors(tmp_path, monkeypatch):
+    with TestClient(create_app(tmp_path / "health.db")) as client:
+        def fail_execute(*args, **kwargs):
+            raise OperationalError("private query", {}, Exception("private database detail"))
+
+        monkeypatch.setattr(Session, "execute", fail_execute)
+        response = client.get("/healthz")
+
+    assert response.status_code == 503
+    assert response.json() == {"detail": "Service unavailable."}
+    assert "private" not in response.text
 
 
 def test_api_docs_include_json_request_examples(tmp_path):

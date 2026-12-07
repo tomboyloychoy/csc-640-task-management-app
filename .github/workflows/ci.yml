@@ -1,0 +1,104 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: python -m pip install -r requirements-dev.txt
+      - name: Install browser for UI tests
+        run: python -m playwright install --with-deps chromium
+      - name: Check Python syntax
+        run: python -m compileall -q app tests
+      - name: Run tests
+        run: python -m pytest -q
+      - name: Build and verify the Docker application
+        run: bash .github/scripts/test-container.sh
+
+  pages:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - uses: peaceiris/actions-hugo@v3
+        with:
+          hugo-version: "0.146.0"
+          extended: false
+      - name: Build documentation
+        working-directory: docs
+        run: hugo --destination ../_site/docs --minify
+      - name: Verify documentation output
+        run: |
+          test -s _site/docs/index.html
+          test -s _site/docs/api/tasks/index.html
+          test -s _site/docs/api/users/index.html
+      - name: Add demo to site root
+        run: |
+          mkdir -p _site
+          cp -R frontend/. _site/
+          touch _site/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - uses: actions/deploy-pages@v5
+        id: deployment
+
+  deploy:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.ENABLE_SELF_HOSTED_DEPLOY == 'true'
+    runs-on: [self-hosted, Windows, X64, tamana]
+    timeout-minutes: 30
+    concurrency:
+      group: tamana-production
+      cancel-in-progress: false
+    environment:
+      name: production
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy tested commit locally
+        shell: powershell
+        env:
+          TAMANA_SECRET_KEY: ${{ secrets.TAMANA_SECRET_KEY }}
+          TAMANA_ADMIN_USERNAME: ${{ secrets.TAMANA_ADMIN_USERNAME }}
+          TAMANA_ADMIN_PASSWORD: ${{ secrets.TAMANA_ADMIN_PASSWORD }}
+          DEPLOY_SHA: ${{ github.sha }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $remote = git ls-remote origin refs/heads/main
+          if ($LASTEXITCODE -ne 0) { throw 'Unable to read the main branch.' }
+          $current = ($remote -split '\s+')[0]
+          if ($current -ne $env:DEPLOY_SHA) { throw 'Refusing to deploy a stale commit.' }
+          if (-not $env:TAMANA_SECRET_KEY) { throw 'Missing TAMANA_SECRET_KEY environment secret.' }
+          docker compose up --build --detach --wait --wait-timeout 120
+          if ($LASTEXITCODE -ne 0) { throw 'Docker deployment failed.' }
+          $health = Invoke-RestMethod -Uri 'http://127.0.0.1:8000/healthz' -TimeoutSec 10
+          if ($health.status -ne 'ok') { throw 'Readiness check failed.' }
+          $page = Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:8000/' -TimeoutSec 10
+          if ($page.StatusCode -ne 200 -or $page.Content -notmatch '<html') {
+            throw 'Frontend smoke check failed.'
+          }

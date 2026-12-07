@@ -1,0 +1,25 @@
+name: tamana-stage2
+
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${TAMANA_HOST_PORT:-8000}:8000"
+    environment:
+      TAMANA_DATABASE_PATH: /var/data/tamana.db
+      TAMANA_SECRET_KEY: ${TAMANA_SECRET_KEY:?Set TAMANA_SECRET_KEY in .env or the environment}
+      TAMANA_TOKEN_TTL_MINUTES: ${TAMANA_TOKEN_TTL_MINUTES:-1440}
+      TAMANA_ADMIN_USERNAME: ${TAMANA_ADMIN_USERNAME:-}
+      TAMANA_ADMIN_PASSWORD: ${TAMANA_ADMIN_PASSWORD:-}
+      TAMANA_ADMIN_DISPLAY_NAME: ${TAMANA_ADMIN_DISPLAY_NAME:-Administrator}
+    volumes:
+      - tamana-data:/var/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  tamana-data:

@@ -15,6 +15,7 @@ Task responses contain these fields:
 | Field | Type | Description |
 |---|---|---|
 | `id` | integer | Database-generated task identifier. |
+| `user_id` | integer or `null` | Task owner; legacy unowned records may be null. |
 | `title` | string | Required, non-empty after trimming; maximum 160 characters. |
 | `description` | string | Optional note; defaults to `""`; maximum 1,000 characters. |
 | `tag` | string | Defaults to `"Personal"`; maximum 32 characters. Built-in tags are School, Work, House, Personal, and Other. |
@@ -100,6 +101,7 @@ Returns `204 No Content` on success.
 
 | Status | Meaning |
 |---|---|
+| `401 Unauthorized` | Missing, invalid, or expired bearer token. |
 | `404 Not Found` | The task does not exist or is not owned by the authenticated user. |
 | `422 Unprocessable Entity` | Invalid field value, invalid filter, or request body is not a JSON object. |
 
