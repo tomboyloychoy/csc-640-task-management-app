@@ -191,4 +191,7 @@ using fresh pytest temporary databases. The suite asserts the status and respons
 | Stage 1, revision `0285931f6ceeecb74e252cd6409b4aa0b8eeed80` | All assertions pass. | 11 passed, 0 failed. |
 | Stage 2, working tree based on `60363c1b95e0e209eb293045a2b0d725092c7a65` | Same assertions pass. | 11 passed, 0 failed. |
 
+The latest Docker acceptance output is recorded in [`results/latest.txt`](results/latest.txt)
+(2026-12-08, 11 passed, 1 warning).
+
 **A failure must be fixed in the implementation. Never weaken or remove an acceptance assertion to make a run pass.**

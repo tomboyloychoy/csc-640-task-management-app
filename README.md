@@ -184,8 +184,15 @@ running an older image.
 - `app/migrations.py` — explicit SQLite schema migrations
 - `frontend/` — React/Vite browser interface and build configuration
 - `docs/` — Hugo project and API documentation
+- [Architecture and design principles](docs/content/architecture.md)
 - `tests/` — API integration and persistence tests
 - `Dockerfile`, `compose.yaml`, `setup.sh` — packaging and startup
 - `comparison.md` — engineering comparison and verification evidence
 - `plan/` — Stage 1 and Stage 2 Plan vs Actual records
 - `presentation/` — project presentation
+
+## AI assistance
+
+[GitHub Copilot](https://github.com/features/copilot), accessed through the Copilot SDK in VS Code,
+assisted with project development, documentation, test verification, and the presentation. AI-generated
+contributions require review and verification by project contributors.

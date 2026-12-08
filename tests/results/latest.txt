@@ -1,0 +1,15 @@
+﻿Tamana Docker acceptance test output
+Recorded: 2026-12-08 13:06:23 -05:00
+Revision: 7b63d5442df1fa7ec775d9e8427ce06f8517b338
+Build: docker build --target acceptance --tag tamana-acceptance .
+Run: docker run --rm tamana-acceptance
+Exit code: 0
+
+...........                                                              [100%]
+=============================== warnings summary ===============================
+../usr/local/lib/python3.12/site-packages/fastapi/testclient.py:1
+  /usr/local/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+11 passed, 1 warning in 6.45s

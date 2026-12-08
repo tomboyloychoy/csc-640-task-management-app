@@ -9,6 +9,7 @@ The backend runs in Docker; GitHub Pages hosts a static browser demo and this do
 ## Product and implementation
 
 - [Get started with Docker]({{< relref "getting-started.md" >}})
+- [Explore the application architecture]({{< relref "architecture.md" >}})
 - [Explore the API]({{< relref "api/_index.md" >}})
 - [Understand the Stage 1 and Stage 2 choices]({{< relref "quality/stages.md" >}})
 
