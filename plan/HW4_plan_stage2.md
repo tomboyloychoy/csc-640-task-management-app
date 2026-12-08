@@ -35,7 +35,7 @@ Plan at least two milestones. The milestones you enter here are the denominator 
 
 1. **What:**  Implement and verify the Stage 2 backend using SQLAlchemy and Pydantic. Preserve the ten Stage 1 endpoints, authentication, task ownership, and expected success/error responses; 
 2. **When (Plan):**  12/08/2026 (old date: 12/10/2026)
-3. **When (Actual):** 11/28/01/2026
+3. **When (Actual):** 11/28/2026
 4. **Comment:** Changed plan date after receive HW4_part2 feedback
 
 
