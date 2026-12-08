@@ -3,6 +3,8 @@ title: "Tags"
 description: "List built-in and task-created tags."
 ---
 
+Use the API at `http://127.0.0.1:8000` after starting the Docker application.
+
 ## List tags
 
 `GET /api/tags`

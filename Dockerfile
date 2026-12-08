@@ -1,3 +1,10 @@
+FROM node:22-alpine AS frontend
+WORKDIR /frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend/ ./
+RUN npm run build
+
 FROM python:3.12-slim AS app
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -12,7 +19,7 @@ RUN pip install --no-cache-dir -r requirements.txt \
     && chown tamana:tamana /var/data
 
 COPY app ./app
-COPY frontend ./frontend
+COPY --from=frontend /frontend/dist ./frontend/dist
 COPY tests/test_page.html ./tests/test_page.html
 
 USER tamana
@@ -21,8 +28,6 @@ CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
 
 FROM app AS acceptance
 USER root
-COPY requirements-dev.txt ./
-RUN pip install --no-cache-dir -r requirements-dev.txt
 COPY tests/test_acceptance.py ./tests/test_acceptance.py
 ENV TAMANA_DATABASE_PATH=/tmp/tamana-acceptance-unused.db
 USER tamana

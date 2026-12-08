@@ -23,6 +23,12 @@ recovery planning.
 **Revisit when:** Workload, deployment, data growth, or reliability requirements justify evaluating a
 different database or migration framework.
 
+## Frontend: React and Vite
+
+The browser interface uses React components and Vite to support future UI growth. The same build
+serves the authenticated FastAPI application and the separate browser-local Pages demo. Component
+reuse comes with a Node.js build dependency; browser tests cover both modes and the Pages subpath.
+
 ## Decision record format
 
 For future architectural or product decisions, capture:

@@ -34,7 +34,7 @@ from app.schemas import (
 from app.security import SECRET_KEY, create_access_token, decode_access_token, hash_password, verify_password
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
-FRONTEND_DIR = REPOSITORY_ROOT / "frontend"
+FRONTEND_DIR = REPOSITORY_ROOT / "frontend" / "dist"
 DEFAULT_TAGS = ("School", "Work", "House", "Personal", "Other")
 security = HTTPBearer(auto_error=False)
 logger = logging.getLogger(__name__)

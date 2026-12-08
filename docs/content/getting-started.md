@@ -1,50 +1,73 @@
 ---
 title: "Getting started"
-description: "Run Tamana and reproduce the current API test results."
+description: "Run Tamana and its API acceptance tests with Docker."
 ---
 
 ## Requirements
 
-- Python 3.10 or newer
-- pip
+- Docker Desktop with Docker Compose
+- Git
+- Git Bash on Windows or Bash on macOS/Linux only if using `setup.sh` (otherwise use Docker Compose directly)
 
-## Run locally
+Local Python and Node.js installations are not required.
 
-From the repository root, create and activate a virtual environment, install dependencies, and start the API:
+## Get the repository
 
-```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-python -m uvicorn app.main:app --reload
+```bash
+git clone --branch main https://github.com/tomboyloychoy/csc-640-task-management-app.git
+cd csc-640-task-management-app
 ```
 
-Open [http://127.0.0.1:8000](http://127.0.0.1:8000) for the application. The database is created automatically at `data/tamana.db` when the server starts.
+## Configure and run
 
-The local API is available at `http://127.0.0.1:8000/api`. FastAPI's interactive OpenAPI UI is available at [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs) while the local server is running.
-
-## Run tests
+Create `.env` from `.env.example` without replacing an existing file:
 
 ```powershell
-python -m pip install -r requirements-dev.txt
-python -m playwright install chromium
-python -m pytest
+# Windows PowerShell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-The checked-in API tests use a temporary SQLite database, so they do not depend on or modify `data/tamana.db`. To reproduce the current test evidence from the repository root, run `python -m pytest -q`. Read the output as evidence about only the cases exercised—not as proof that all quality criteria are met.
+```bash
+# macOS/Linux
+cp -n .env.example .env
+```
 
-## Run with Docker
+Generate a signing key using Docker:
 
-Install Docker Desktop and start its engine. Copy `.env.example` to `.env`, set a unique random
-`TAMANA_SECRET_KEY`, then run `bash setup.sh` from Git Bash or
-`docker compose up --build --detach --wait` from PowerShell. The API listens at
-`http://127.0.0.1:8000` and stores its SQLite database in the `tamana-stage2_tamana-data`
-Docker volume. `docker compose down` stops the app without deleting that volume.
+```bash
+docker run --rm python:3.12-slim python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
 
-With the development dependencies installed, `bash .github/scripts/test-container.sh` builds an
-isolated test project, runs acceptance tests in a container, checks the HTTP API, and verifies data
-after container recreation. It removes its own test project and volume afterward.
+Put the printed value in `.env` as `TAMANA_SECRET_KEY`. Keep an existing key unchanged so current
+users remain signed in. Start the application from the repository root:
+
+```bash
+docker compose up --build --detach --wait
+```
+
+Alternatively, run `bash setup.sh` from Git Bash on Windows or Bash on macOS/Linux. It starts the
+same Compose application and waits up to 120 seconds for readiness. It requires the Docker engine
+and configured `.env`; it does not create `.env` or generate the signing key.
+
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000). The API documentation is at
+[http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs); it is read-only. The SQLite database is
+stored in the `tamana-stage2_tamana-data` Docker volume. Use `docker compose down` to stop the app
+without deleting its data. Do not use `down --volumes` unless you intend to delete that database.
+
+## Run the API acceptance tests
+
+From the repository root, build and run the isolated acceptance image:
+
+```bash
+docker build --target acceptance --tag tamana-acceptance .
+docker run --rm tamana-acceptance
+```
+
+This runs the API acceptance suite against temporary databases. It does not require `.env` or a
+running application. CI additionally runs the browser tests and container HTTP/persistence checks.
 
 ## GitHub Pages demo
 
-The Pages build hosts the static browser app and this Hugo learning guide. 
+GitHub Pages hosts the [static browser demo](https://tomboyloychoy.github.io/csc-640-task-management-app/)
+and [Hugo documentation](https://tomboyloychoy.github.io/csc-640-task-management-app/docs/). The
+Pages demo saves tasks in the visitor's browser and does not provide the FastAPI backend.

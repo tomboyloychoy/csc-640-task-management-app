@@ -1,6 +1,6 @@
 # Tamana
 
-Tamana is a task-management app with a FastAPI and SQLite backend and a static GitHub Pages demo. The backend supports user accounts, bearer-token authentication, profiles, administrator user listing, and user-owned tasks. The Pages demo is static and saves its tasks in the visitor's browser.
+Tamana is a task-management app with a React frontend, FastAPI and SQLite backend, and a static GitHub Pages demo. The backend supports user accounts, bearer-token authentication, profiles, administrator user listing, and user-owned tasks. The Pages demo is static and saves its tasks in the visitor's browser.
 
 ## Features
 
@@ -12,124 +12,76 @@ Tamana is a task-management app with a FastAPI and SQLite backend and a static G
 - Keep backend data in SQLite at `data/tamana.db`
 - Save Pages demo data in browser-local storage (not shared or synced across devices)
 
-## Run locally
+## Setup
 
-Python 3.10 or newer is required. Python 3.12.7 was used for the verified setup; other versions
-have not been verified. Clone the `main` branch and run the commands from the repository root.
+Clone the repository and run the following instructions from its root. If you already have the
+repository, skip the clone.
 
-### Windows (PowerShell)
+```bash
+git clone --branch main https://github.com/tomboyloychoy/csc-640-task-management-app.git
+cd csc-640-task-management-app
+```
+
+## Run with Docker
+
+1. Install Docker Desktop with Compose 
+2. Start its engine. No local Python or Node.js installationis needed. 
+3. Create `.env` based on the `.env.example` template
 
 ```powershell
-git clone --branch main --single-branch https://github.com/tomboyloychoy/csc-640-task-management-app.git
-Set-Location csc-640-task-management-app
-python --version
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install --upgrade pip
-.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+# Windows PowerShell
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-### macOS/Linux (Bash)
-
 ```bash
-git clone --branch main --single-branch https://github.com/tomboyloychoy/csc-640-task-management-app.git
-cd csc-640-task-management-app
-python3.12 --version
-python3.12 -m venv .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install -r requirements-dev.txt
+# macOS/Linux
 cp -n .env.example .env
 ```
 
-`requirements-dev.txt` installs the runtime packages and test tools. `.env` is ignored by Git; the
-copy commands leave an existing `.env` untouched. Replace the placeholder `TAMANA_SECRET_KEY` in
-`.env` with a locally generated key. Generate one with Python:
-
-```powershell
-.\.venv\Scripts\python.exe -c "import secrets; print(secrets.token_urlsafe(48))"
-```
-
-On macOS/Linux, run the same command using `python -c` from the activated virtual environment.
-Changing the signing key invalidates existing tokens, so users must log in again.
-
-- Set `TAMANA_SECRET_KEY` to a unique, random signing key. Do not commit real secrets.
-- Set `TAMANA_TOKEN_TTL_MINUTES` to a positive token lifetime in minutes.
-- Set `TAMANA_DATABASE_PATH` to an SQLite file path to override `data/tamana.db`. An explicit
-  path supplied to `create_app()` takes precedence, including in tests.
-- To provision an initial administrator, set both `TAMANA_ADMIN_USERNAME` and
-  `TAMANA_ADMIN_PASSWORD`. The password must be at least eight characters; there is no default
-  administrator password. Provisioning only creates the account if that username does not already
-  exist.
-
-Install Chromium for browser tests, then run the complete test suite:
-
-```powershell
-.\.venv\Scripts\python.exe -m playwright install chromium
-.\.venv\Scripts\python.exe -m pytest -q
-```
-
-The same command works on macOS/Linux with the virtual environment activated.
-
-Start the application and open <http://127.0.0.1:8000>:
-
-```powershell
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --env-file .env
-```
-
-On macOS/Linux with the virtual environment activated, use
-`python -m uvicorn app.main:app --reload --env-file .env`.
-The database and supported legacy schema migrations are initialized when the app starts. User,
-authentication, task, and tag operations use SQLAlchemy sessions and typed API schemas. The app
-factory accepts a database path for isolated tests.
-
-### Run with Docker
-
-Install Docker Desktop with the Compose plugin and start its engine. Configure `.env` as above,
-including a unique random `TAMANA_SECRET_KEY`. From the repository root in Git Bash:
+4. Generate a signing key using Docker:
 
 ```bash
-bash setup.sh
+docker run --rm python:3.12-slim python -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
 
-Alternatively, run `docker compose up --build --detach --wait` in PowerShell. The API listens
-only on this computer at <http://127.0.0.1:8000>. Docker stores its SQLite database in the
-`tamana-stage2_tamana-data` named volume; it is separate from the local Python database.
-`docker compose down` stops the app without deleting that volume. Never use `down --volumes`
-unless you intentionally want to delete that database.
+Copy the printed value into it as `TAMANA_SECRET_KEY`.
+Keep an existing key unchanged so users remain signed in. 
 
-For the non-Docker setup, `bash run.sh` starts the locally installed Python application using
-`.env`. The scripts are project-specific wrappers around the
-[Docker Compose CLI](https://docs.docker.com/reference/cli/docker/compose/up/) and
-[Uvicorn CLI](https://www.uvicorn.org/settings/).
+5. Run:
+
+```bash
+docker compose up --build --detach --wait
+```
+
+Alternatively, run `bash setup.sh` from Git Bash on Windows or Bash on macOS/Linux. It runs the
+same Docker Compose startup with a 120-second readiness timeout. It requires Docker and the
+configured `.env`; it does not create `.env` or configure the signing key.
+
+6. Open <http://127.0.0.1:8000>. 
+Docker stores data in the `tamana-stage2_tamana-data` volume.
+7. Use `docker compose down` to stop the app without deleting
+the data. Do not use `down --volumes` unless you intend to delete that database.
+
+### Optional configuration
+
+- `TAMANA_TOKEN_TTL_MINUTES`: positive token lifetime in minutes.
+- `TAMANA_DATABASE_PATH`: SQLite file path; Docker defaults to its persistent volume.
+- `TAMANA_ADMIN_USERNAME` and `TAMANA_ADMIN_PASSWORD`: set both to create an initial administrator
+  at startup. The password must contain at least eight characters; there is no default password.
+  An existing account with that username is not changed.
 
 ## Tests
 
-Install the development dependencies and run the test suite from the repository root:
-
-```powershell
-python -m pip install -r requirements-dev.txt
-python -m playwright install chromium
-python -m pytest -q
-```
-
-The API integration tests use temporary SQLite databases. They cover authentication, profile and
-administrator access, password redaction, task ownership and filtering, SQL query shape, session
-cleanup, rollback, and supported legacy database migrations. The API acceptance suite is in
-`tests/test_acceptance.py`. Browser tests exercise registration, login, session restoration,
-sign-out, user isolation, and the static demo.
-
-To build the image, start an isolated Compose project, test its HTTP API, and confirm its SQLite
-data survives container recreation, install the development dependencies and run in Git Bash:
+From the repository root, build and run the API acceptance tests in Docker:
 
 ```bash
-bash .github/scripts/test-container.sh
+docker build --target acceptance --tag tamana-acceptance .
+docker run --rm tamana-acceptance
 ```
 
-The script runs the acceptance suite inside an image, then exercises the running HTTP API and
-verifies a task's ID survives container recreation. It creates and removes only its uniquely named
-test project, volume, and images; it does not use the application volume. Its fixed credentials
-are for the isolated test only.
+This uses Docker's isolated acceptance image and temporary databases; it does not require a local
+Python environment, `.env` file, or running app. The CI workflow additionally runs the full test
+suite, including browser tests, and checks container API behavior and persistence.
 
 ## API
 
@@ -167,8 +119,8 @@ With the local app running, use `http://127.0.0.1:8000` as the base URL:
 
 ## GitHub Pages demo
 
-The Pages workflow publishes the static website from `frontend/` and Hugo documentation from
-`docs/`. The public URLs are
+The Pages workflow publishes the tested React build from `frontend/dist` and Hugo documentation
+from `docs/`. The public URLs are
 <https://tomboyloychoy.github.io/csc-640-task-management-app/> and
 <https://tomboyloychoy.github.io/csc-640-task-management-app/docs/> once Pages is enabled and the
 deployment workflow completes. GitHub Pages cannot run FastAPI or SQLite; use the local instructions
@@ -177,9 +129,9 @@ above for the backend.
 ## CI and production deployment
 
 The CI workflow runs on pull requests targeting `main` and on pushes to `main`. The `stage-2`
-branch is retained for records and does not trigger CI or deployment. CI installs
-`requirements-dev.txt`, checks Python syntax, runs the test suite, and builds and tests Docker
-Compose with an isolated database. Pages and optional Docker deployment run only after those checks
+branch is retained for records and does not trigger CI or deployment. CI builds the React frontend,
+installs `requirements.txt`, checks Python syntax, runs the test suite, and builds and tests Docker
+Compose with an isolated database. Pages publishes the tested frontend artifact, and optional Docker deployment runs only after those checks
 pass on a push to `main`;
 pull-request jobs do not receive production secrets. Configure GitHub branch protection for
 `main` to require the `CI / test` check and restrict bypasses. This repository setting must be
@@ -230,8 +182,17 @@ running an older image.
 - `app/schemas.py` — typed API request and response schemas
 - `app/security.py` — password hashing and JWT helpers
 - `app/migrations.py` — explicit SQLite schema migrations
-- `frontend/` — responsive browser interface
+- `frontend/` — React/Vite browser interface and build configuration
 - `docs/` — Hugo project and API documentation
+- [Architecture and design principles](docs/content/architecture.md)
 - `tests/` — API integration and persistence tests
-- `Dockerfile`, `compose.yaml`, `setup.sh`, `run.sh` — application packaging and startup
+- `Dockerfile`, `compose.yaml`, `setup.sh` — packaging and startup
 - `comparison.md` — engineering comparison and verification evidence
+- `plan/` — Stage 1 and Stage 2 Plan vs Actual records
+- `presentation/` — project presentation
+
+## AI assistance
+
+[GitHub Copilot](https://github.com/features/copilot), accessed through the Copilot SDK in VS Code,
+assisted with project development, documentation, test verification, and the presentation. AI-generated
+contributions require review and verification by project contributors.
