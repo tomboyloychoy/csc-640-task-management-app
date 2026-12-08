@@ -3,9 +3,9 @@ title: "Authentication and users"
 description: "Register, sign in, manage a profile, and list users."
 ---
 
-Use the local API at `http://127.0.0.1:8000`. Usernames contain 3-30 ASCII letters, numbers,
-or underscores; passwords require at least eight characters. Profile responses contain `id`,
-`username`, and `display_name`, never passwords or password hashes.
+Use the API at `http://127.0.0.1:8000` after starting the Docker application. Usernames contain
+3-30 ASCII letters, numbers, or underscores; passwords require at least eight characters. Profile
+responses contain `id`, `username`, and `display_name`, never passwords or password hashes.
 
 ## Register and sign in
 
@@ -38,5 +38,5 @@ Send `Authorization: Bearer <access-token>` with these requests:
 | `GET /api/admin/users` | List user profiles as an administrator (`200`); non-admins receive `403`. |
 
 Protected endpoints return `401` for missing, invalid, or expired tokens. Errors contain a non-empty
-`detail` field. Configure an administrator using both `TAMANA_ADMIN_USERNAME` and
-`TAMANA_ADMIN_PASSWORD`; never commit real credentials.
+`detail` field. To configure an administrator, set both `TAMANA_ADMIN_USERNAME` and
+`TAMANA_ADMIN_PASSWORD` in `.env` before starting Docker. Never commit real credentials.

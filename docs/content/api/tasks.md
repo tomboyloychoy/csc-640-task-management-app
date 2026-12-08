@@ -3,7 +3,8 @@ title: "Tasks"
 description: "List, create, update, and delete tasks."
 ---
 
-Base URL for local development: `http://127.0.0.1:8000`.
+Base URL for the Docker application: `http://127.0.0.1:8000`. See the
+[getting started guide]({{< relref "getting-started.md" >}}) to start it.
 
 All task endpoints require `Authorization: Bearer <access-token>`. A user can only list, create,
 update, or delete their own tasks.

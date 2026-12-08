@@ -14,9 +14,9 @@ These criteria are an initial working baseline. The evidence column distinguishe
 | Functional correctness | A valid task can be created, listed, edited, completed, and deleted; API responses reflect each change. | API lifecycle integration tests using an isolated database. | The existing tests cover representative create/update/complete/delete flows. |
 | Input validation | Invalid titles, dates, priorities, filters, and field types receive a clear client error without corrupting stored data. | Boundary and invalid-input tests for each field. | Blank title, invalid date, and unknown status filter are covered; more boundaries and types remain untested. |
 | Data integrity | User-supplied values do not change SQL query structure, and supported search characters are treated literally. | Parameter-binding review plus adversarial input tests. | Queries use bound SQL parameters; literal `%` and `_` search is tested. |
-| Data persistence | Backend tasks remain available after the server restarts. | File-backed database integration test across separate app lifespans. | Not established by the current test suite. |
+| Data persistence | Backend tasks remain available after container recreation. | Isolated Docker HTTP test that records a task ID, recreates the container, and checks the task again. | The container integration script verifies task persistence after recreation; production backup and recovery remain separate checks. |
 | Usability and accessibility | Core task actions can be completed using a keyboard and expose meaningful names and state to assistive technology. | Keyboard walkthrough, accessibility tooling, and manual assistive-technology review. | Not established by the API tests. |
-| Maintainability | A new contributor can install, run, and verify the app using the project documentation. | Onboarding walkthrough in a clean environment. | Setup instructions exist; a clean-environment walkthrough has not been recorded. |
+| Maintainability | A new contributor can configure, run, and verify the app using the Docker instructions. | Follow the README and getting-started guide in a clean environment. | Docker setup and API acceptance commands are documented; a clean-environment onboarding walkthrough has not been recorded. |
 
 ## Make a criterion testable
 
@@ -27,7 +27,8 @@ These criteria are an initial working baseline. The evidence column distinguishe
 3. The tag list includes built-in tags and custom tags used by existing tasks.
 4. Removing the last task with a custom tag removes that tag from the task-derived list.
 
-The implementation and tests provide evidence for the first three behaviors, but the removal behavior should have a dedicated test. This difference matters: code inspection and test results support related, but distinct, claims.
+The API acceptance suite verifies built-in/custom tag listing and removal of an unused custom tag.
+Continue to distinguish implemented behavior from behavior verified by tests.
 
 ## Team review prompts
 
